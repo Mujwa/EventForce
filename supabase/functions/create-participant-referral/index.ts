@@ -18,7 +18,7 @@ serve(async (req) => {
 
   try {
     const { phone_e164 } = await req.json();
-    if (typeof phone_e164 !== 'string' || !/^\\+[1-9]\\d{6,14}$/.test(phone_e164)) {
+    if (typeof phone_e164 !== 'string' || !/^\+[1-9]\d{6,14}$/.test(phone_e164)) {
       return new Response(JSON.stringify({ error: 'A valid verified phone number is required' }), {
         status: 400, headers: { ...cors, 'Content-Type': 'application/json' },
       });
@@ -44,7 +44,7 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({
       ok: true,
-      referral_url: `${publicUrl.replace(/\\/$/, '')}/join/${token}`,
+      referral_url: `${publicUrl.replace(/\/$/, '')}/join/${token}`,
       expires_in_days: 14,
     }), { status: 201, headers: { ...cors, 'Content-Type': 'application/json' } });
   } catch (error) {
