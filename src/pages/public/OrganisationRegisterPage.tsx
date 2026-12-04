@@ -9,9 +9,12 @@ export function OrganisationRegisterPage(){
  const navigate=useNavigate();
  const [name,setName]=useState(''),[type,setType]=useState<Organisation['type']>('civic'),[countryIso,setCountryIso]=useState('KE'),[email,setEmail]=useState(''),[phone,setPhone]=useState(''),[adminName,setAdminName]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const submit=async(e:FormEvent)=>{e.preventDefault();if(!supabase){setError('Supabase is not configured for EventForce.');return;}setBusy(true);setError('');setMessage('');
- const {data:authData,error:authError}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:adminName.trim()}}});
- if(authError){setError(authError.message);setBusy(false);return;}
- if(!authData.session){setMessage('Check your email and confirm your account. Once confirmed, sign in at the Command Portal, then complete workspace creation.');setBusy(false);return;}
+ const {data:{user:existingUser}}=await supabase.auth.getUser();
+ if(!existingUser){
+   const {data:authData,error:authError}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:adminName.trim()}}});
+   if(authError){setError(authError.message);setBusy(false);return;}
+   if(!authData.session){setMessage('Check your email and confirm your account. Then sign in at the Command Portal and return here to finish creating your organisation workspace.');setBusy(false);return;}
+ }
  const {data:orgId,error:createError}=await supabase.rpc('create_organiser_workspace',{p_name:name,p_type:type,p_country_iso:countryIso,p_contact_email:email.trim(),p_contact_phone:phone.trim(),p_admin_name:adminName.trim()});
  if(createError){setError(createError.message);setBusy(false);return;}
  setMessage('Your organiser account and organisation workspace have been created. Opening the secure Command Portal…');setBusy(false);navigate('/admin');};
