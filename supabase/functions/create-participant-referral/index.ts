@@ -17,8 +17,8 @@ serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
 
   try {
-    const { session_token } = await req.json();
-    if (typeof session_token !== 'string' || !/^[a-f0-9]{64}$/.test(session_token)) {
+    const { session_token, organisation_id } = await req.json();
+    if (typeof session_token !== 'string' || !/^[a-f0-9]{64}$/.test(session_token) || typeof organisation_id !== 'string') {
       return new Response(JSON.stringify({ error: 'A valid participant session is required' }), {
         status: 400, headers: { ...cors, 'Content-Type': 'application/json' },
       });
@@ -37,6 +37,7 @@ serve(async (req) => {
 
     const { data, error } = await supabase.rpc('create_participant_referral_for_session', {
       p_session_token_hash: await sha256(session_token),
+      p_organisation_id: organisation_id,
       p_invite_token_hash: tokenHash,
       p_expires_at: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
     });
