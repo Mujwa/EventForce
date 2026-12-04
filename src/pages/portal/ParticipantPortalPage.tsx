@@ -230,6 +230,16 @@ export function ParticipantPortalPage() {
           </div>
         )}
         {referralError && <p role="alert" className="ef-error-text">{referralError}</p>}
+        {(portalData?.referrals?.length ?? 0) > 0 && (
+          <div style={{ marginBlockStart: '1rem' }}>
+            <h3 style={{ fontSize: '1rem' }}>My referral activity</h3>
+            <ul style={{ margin: 0, paddingInlineStart: '1.2rem' }}>
+              {portalData.referrals.map((ref: any) => (
+                <li key={ref.id}>{ref.status === 'registered' ? 'Joined' : ref.status === 'invited' ? 'Invitation sent' : ref.status} — expires {new Date(ref.expires_at).toLocaleDateString('en-KE')}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', alignItems: 'start' }}>
@@ -374,7 +384,13 @@ export function ParticipantPortalPage() {
         onConfirm={() => {
           if (cancelTargetId && verifiedPhone) {
             void supabase?.functions.invoke('participant-portal', { body: { action: 'cancel-registration', session_token: sessionToken, registration_id: cancelTargetId } })
-              .then(({ error, data }) => setStatusMsg(error || data?.error ? (data?.error || error?.message || 'Cancellation failed.') : 'Your registration has been cancelled.'));
+              .then(({ error, data }) => {
+                  if (error || data?.error) setStatusMsg(data?.error || error?.message || 'Cancellation failed.');
+                  else {
+                    setPortalData((current: any) => ({ ...current, registrations: current.registrations.map((r: any) => r.registration.id === cancelTargetId ? { ...r, registration: { ...r.registration, status: 'cancelled', qrPayload: null } } : r) }));
+                    setStatusMsg('Your registration has been cancelled.');
+                  }
+                });
           }
           setCancelTargetId(null);
         }}
