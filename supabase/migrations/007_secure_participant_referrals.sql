@@ -104,7 +104,7 @@ BEGIN
     RAISE EXCEPTION 'Privacy acknowledgement is required';
   END IF;
   IF p_full_name IS NULL OR length(trim(p_full_name)) < 2
-     OR p_phone_e164 !~ '^\\+[1-9][0-9]{6,14}$' THEN
+     OR p_phone_e164 !~ '^\+[1-9][0-9]{6,14}$' THEN
     RAISE EXCEPTION 'Valid name and E.164 phone number are required';
   END IF;
 
