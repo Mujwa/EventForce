@@ -45,7 +45,7 @@ serve(async (req) => {
       return json({ error: 'WhatsApp is not configured. Add WHATSAPP_INVITATION_TEMPLATE, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN secrets.' }, 503);
     }
 
-    const { data: allowed, error: permissionError } = await admin.rpc('has_org_permission', {
+    const { data: allowed, error: permissionError } = await userClient.rpc('has_org_permission', {
       p_org_id: organisationId,
       p_permission_code: 'communications.send',
     });
