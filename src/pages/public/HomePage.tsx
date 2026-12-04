@@ -1,153 +1,115 @@
-import { useEffect, useState } from 'react';
+import { ArrowDownRight, ArrowRight, CheckCircle2, MapPin, MessageCircle, RadioTower, ShieldCheck, Users, Waypoints } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, Globe2, MapPin, QrCode, ShieldCheck, Users } from 'lucide-react';
-import { eventForceStore } from '../../services/eventForceStore';
+
+const steps = [
+  { number: '01', title: 'Grow your people network', description: 'Participants join the shared pool, verify their phone number and choose how they are comfortable being contacted.', icon: Users },
+  { number: '02', title: 'Set the event location', description: 'Organisers create an event and define its geographic reach—from country and county down to constituency and ward.', icon: MapPin },
+  { number: '03', title: 'Invite the right community', description: 'Reach eligible people in the selected area through WhatsApp or SMS, then follow delivery and responses.', icon: RadioTower },
+];
 
 export function HomePage() {
-  const [, setTick] = useState(0);
-
-  useEffect(() => eventForceStore.subscribe(() => setTick((t) => t + 1)), []);
-
-  const events = eventForceStore.getPublicEvents();
-  const stats = eventForceStore.getPublicPlatformStats();
-
   return (
-    <div>
-      {/* Hero Section */}
-      <section
-        style={{
-          background: 'linear-gradient(135deg, var(--ef-forest-950) 0%, var(--ef-forest-800) 65%, #23593E 100%)',
-          color: '#fff',
-          paddingBlock: '4rem 3.5rem',
-        }}
-      >
-        <div className="ef-container" style={{ display: 'grid', gap: '2rem', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', alignItems: 'center' }}>
-          <div>
-            <span className="ef-badge ef-badge-amber" style={{ marginBlockEnd: '1rem' }}>
-              Multi-Organisation Mobilisation Infrastructure
-            </span>
-            <h1 style={{ color: '#fff', fontSize: 'clamp(2rem, 4vw, 3.1rem)', fontWeight: 800, marginBlockEnd: '1rem' }}>
-              Mobilise. Coordinate. Deliver.
-            </h1>
-            <p style={{ fontSize: '1.08rem', color: '#DCE8E1', maxInlineSize: '58ch', marginBlockEnd: '1.75rem' }}>
-              EventForce empowers civic alliances, enterprises, NGOs, and regional institutions to launch events, register participants by phone without password friction, coordinate teams across 47 Kenyan counties and international territories, and verify attendance offline or online.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
-              <Link to="/events" className="ef-btn ef-btn-amber">
-                Browse Upcoming Events <ArrowRight size={18} aria-hidden="true" />
+    <div className="ef-home">
+      <section className="ef-home-hero">
+        <div className="ef-home-orbit ef-home-orbit-one" aria-hidden="true" />
+        <div className="ef-home-orbit ef-home-orbit-two" aria-hidden="true" />
+        <div className="ef-container ef-home-hero-inner">
+          <div className="ef-home-copy">
+            <div className="ef-home-eyebrow"><span /> THE PEOPLE-POWERED EVENT NETWORK</div>
+            <h1>Bring the right people <em>together.</em></h1>
+            <p className="ef-home-lede">EventForce helps organisers mobilise communities with precision—building a verified participant network, targeting the places that matter, and inviting people by WhatsApp or SMS.</p>
+            <div className="ef-home-actions">
+              <Link to="/join-eventforce" className="ef-home-button ef-home-button-light">
+                <Users size={18} /> Join the Participant Pool <ArrowRight size={17} />
               </Link>
-              <Link to="/organisations/register" className="ef-btn ef-btn-outline" style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', borderColor: 'rgba(255,255,255,0.35)' }}>
-                Register Organisation (Start with 10 Spaces)
+              <Link to="/admin" className="ef-home-button ef-home-button-amber">
+                Mobilise an Event <ArrowDownRight size={18} />
               </Link>
             </div>
+            <p className="ef-home-reassurance"><ShieldCheck size={15} /> Phone verification. Clear consent. Your choice of invitation channel.</p>
           </div>
 
-          <div className="ef-card" style={{ background: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.2)', color: '#fff', backdropFilter: 'blur(8px)' }}>
-            <h2 style={{ color: '#fff', fontSize: '1.1rem', marginBlockEnd: '1rem' }}>Live Platform Readiness</h2>
-            <div className="ef-grid-2">
-              <div style={{ padding: '0.75rem', background: 'rgba(12,39,27,0.55)', borderRadius: 'var(--ef-radius-md)' }}>
-                <div style={{ fontSize: '0.78rem', color: '#B7CEC1' }}>Active Organisations</div>
-                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--ef-amber-400)' }}>{stats.organisationsCount}</div>
+          <div className="ef-home-visual" aria-label="Illustration of a connected community across geographic areas">
+            <div className="ef-map-card">
+              <div className="ef-map-topline"><span>COMMUNITY REACH</span><span className="ef-live-dot">NETWORK ACTIVE</span></div>
+              <div className="ef-map-grid">
+                <div className="ef-map-contour contour-a" />
+                <div className="ef-map-contour contour-b" />
+                <div className="ef-map-contour contour-c" />
+                <div className="ef-map-route route-a" />
+                <div className="ef-map-route route-b" />
+                <span className="ef-map-pin pin-one"><Users size={15} /></span>
+                <span className="ef-map-pin pin-two"><MapPin size={15} /></span>
+                <span className="ef-map-pin pin-three"><MessageCircle size={15} /></span>
+                <span className="ef-map-node node-one" />
+                <span className="ef-map-node node-two" />
+                <span className="ef-map-node node-three" />
+                <span className="ef-map-label label-one">WARD 04</span>
+                <span className="ef-map-label label-two">COMMUNITY HUB</span>
               </div>
-              <div style={{ padding: '0.75rem', background: 'rgba(12,39,27,0.55)', borderRadius: 'var(--ef-radius-md)' }}>
-                <div style={{ fontSize: '0.78rem', color: '#B7CEC1' }}>Published Events</div>
-                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff' }}>{stats.eventsCount}</div>
-              </div>
-              <div style={{ padding: '0.75rem', background: 'rgba(12,39,27,0.55)', borderRadius: 'var(--ef-radius-md)' }}>
-                <div style={{ fontSize: '0.78rem', color: '#B7CEC1' }}>Counties / Districts Active</div>
-                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff' }}>{stats.countiesCovered}</div>
-              </div>
-              <div style={{ padding: '0.75rem', background: 'rgba(12,39,27,0.55)', borderRadius: 'var(--ef-radius-md)' }}>
-                <div style={{ fontSize: '0.78rem', color: '#B7CEC1' }}>Confirmed Registrations</div>
-                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--ef-amber-400)' }}>{stats.totalConfirmedParticipants}</div>
+              <div className="ef-map-footer">
+                <div><span className="ef-map-footer-icon"><Waypoints size={17} /></span><span><strong>Local reach</strong><small>Target by location</small></span></div>
+                <div><span className="ef-map-footer-icon amber"><MessageCircle size={17} /></span><span><strong>Direct invites</strong><small>WhatsApp & SMS</small></span></div>
               </div>
             </div>
+            <div className="ef-floating-note"><span className="ef-floating-check"><CheckCircle2 size={16} /></span><span><strong>People first</strong><small>Consent-led mobilisation</small></span></div>
           </div>
         </div>
+        <div className="ef-home-bottomline"><span>CONNECT LOCALLY</span><span>INVITE INTENTIONALLY</span><span>MEASURE YOUR REACH</span></div>
       </section>
 
-      {/* Three Connected Portals */}
-      <section className="ef-container" style={{ marginBlockStart: '2.75rem' }}>
-        <h2 style={{ fontSize: '1.6rem', marginBlockEnd: '1rem' }}>Three Connected Portals</h2>
-        <div className="ef-grid-3">
-          <article className="ef-card">
-            <Globe2 size={26} color="var(--ef-forest-900)" aria-hidden="true" />
-            <h3 style={{ marginBlock: '0.6rem 0.35rem' }}>Public Events & Registration</h3>
-            <p style={{ color: 'var(--ef-charcoal-600)', fontSize: '0.92rem' }}>
-              Shareable event pages, schedules, multi-location venues, and rapid phone-first registration with OTP verification.
-            </p>
-            <Link to="/events" className="ef-btn ef-btn-outline ef-btn-sm">Explore Events</Link>
-          </article>
-
-          <article className="ef-card">
-            <QrCode size={26} color="var(--ef-amber-600)" aria-hidden="true" />
-            <h3 style={{ marginBlock: '0.6rem 0.35rem' }}>Participant Self-Service Portal</h3>
-            <p style={{ color: 'var(--ef-charcoal-600)', fontSize: '0.92rem' }}>
-              Sign in with just your verified phone number to view QR passes, event updates, or manage registration status.
-            </p>
-            <Link to="/portal" className="ef-btn ef-btn-outline ef-btn-sm">Open Participant Portal</Link>
-          </article>
-
-          <article className="ef-card">
-            <ShieldCheck size={26} color="var(--ef-forest-900)" aria-hidden="true" />
-            <h3 style={{ marginBlock: '0.6rem 0.35rem' }}>Command & Mobilisation Portal</h3>
-            <p style={{ color: 'var(--ef-charcoal-600)', fontSize: '0.92rem' }}>
-              20 integrated modules: unlimited capacity expansion, 47-county analytics, Excel bulk imports, WhatsApp/SMS, M-Pesa & offline QR check-in.
-            </p>
-            <Link to="/admin" className="ef-btn ef-btn-primary ef-btn-sm">Launch Command Portal</Link>
-          </article>
-        </div>
-      </section>
-
-      {/* Featured Upcoming Events */}
-      <section className="ef-container" style={{ marginBlockStart: '3rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBlockEnd: '1rem' }}>
-          <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Upcoming Mobilisation Events</h2>
-          <Link to="/events" style={{ fontWeight: 600 }}>View all events →</Link>
-        </div>
-
-        <div className="ef-grid-3">
-          {events.map((evt) => (
-            <article key={evt.id} className="ef-card" style={{ display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden' }}>
-              <img
-                src={evt.bannerUrl}
-                alt={evt.title}
-                style={{ inlineSize: '100%', blockSize: '170px', objectFit: 'cover' }}
-              />
-              <div style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: 1 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <span className="ef-badge ef-badge-green">{evt.category}</span>
-                  <span className="ef-badge ef-badge-amber">
-                    {evt.paymentRequired ? `${evt.currency} ${(evt.ticketPriceMinor / 100).toLocaleString()}` : 'Free Entry'}
-                  </span>
-                </div>
-                <h3 style={{ fontSize: '1.08rem', marginBlock: '0.25rem 0' }}>{evt.title}</h3>
-                <div style={{ fontSize: '0.82rem', color: 'var(--ef-charcoal-600)', fontWeight: 600 }}>
-                  {evt.organisationName}
-                </div>
-                <p style={{ fontSize: '0.88rem', color: 'var(--ef-charcoal-600)', margin: 0, flex: 1 }}>
-                  {evt.description.slice(0, 115)}...
-                </p>
-                <div style={{ display: 'grid', gap: '0.25rem', fontSize: '0.82rem', color: 'var(--ef-charcoal-800)', marginBlockStart: '0.4rem' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Calendar size={14} aria-hidden="true" />
-                    {new Date(evt.startAt).toLocaleDateString('en-KE', { dateStyle: 'medium' })}
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <MapPin size={14} aria-hidden="true" />
-                    {evt.locations[0]?.venueName} ({evt.locations[0]?.countyName})
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Users size={14} aria-hidden="true" />
-                    {evt.registeredCount} registered · {evt.availableSpaces} spaces available
-                  </span>
-                </div>
-                <Link to={`/events/${evt.slug}`} className="ef-btn ef-btn-primary" style={{ marginBlockStart: '0.75rem' }}>
-                  View & Register
-                </Link>
-              </div>
+      <section className="ef-home-pathways">
+        <div className="ef-container">
+          <div className="ef-section-heading">
+            <span className="ef-section-kicker">TWO WAYS TO GET STARTED</span>
+            <h2>Be part of the movement.<br /><em>Or bring it to life.</em></h2>
+          </div>
+          <div className="ef-pathway-grid">
+            <article className="ef-pathway-card participant">
+              <div className="ef-pathway-icon"><Users size={22} /></div>
+              <span className="ef-pathway-index">01 / PARTICIPANTS</span>
+              <h3>Join the Participant Pool</h3>
+              <p>Add your verified number and location to the EventForce network. Choose whether you want to receive event invitations through WhatsApp, SMS, or both.</p>
+              <Link to="/join-eventforce" className="ef-text-link">Join the network <ArrowRight size={17} /></Link>
             </article>
-          ))}
+            <article className="ef-pathway-card organiser">
+              <div className="ef-pathway-icon"><RadioTower size={22} /></div>
+              <span className="ef-pathway-index">02 / ORGANISERS</span>
+              <h3>Mobilise an Event</h3>
+              <p>Create an event, define its location, select the audience you need to reach and coordinate invitations with your mobilisation team.</p>
+              <Link to="/admin" className="ef-text-link">Enter organiser workspace <ArrowRight size={17} /></Link>
+              <small className="ef-register-note">New to EventForce? <Link to="/organisations/register">Create an organiser workspace</Link>.</small>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="ef-home-how">
+        <div className="ef-container">
+          <div className="ef-how-intro">
+            <span className="ef-section-kicker">A CLEARER WAY TO MOBILISE</span>
+            <h2>From a local network<br />to a <em>full turnout.</em></h2>
+            <p>EventForce connects people, places and invitations in one mobilisation workflow.</p>
+          </div>
+          <div className="ef-steps">
+            {steps.map(({ number, title, description, icon: Icon }) => (
+              <article className="ef-step" key={number}>
+                <div className="ef-step-top"><span>{number}</span><Icon size={22} /></div>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="ef-home-final">
+        <div className="ef-container ef-home-final-inner">
+          <div><span className="ef-section-kicker">YOUR COMMUNITY IS YOUR REACH</span><h2>Make every invitation<br /><em>count.</em></h2></div>
+          <div className="ef-home-final-actions">
+            <Link to="/join-eventforce" className="ef-home-button ef-home-button-light">Join the Participant Pool <ArrowRight size={17} /></Link>
+            <Link to="/admin" className="ef-home-button ef-home-button-amber">Mobilise an Event <ArrowRight size={17} /></Link>
+          </div>
         </div>
       </section>
     </div>
