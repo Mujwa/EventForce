@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { CheckCircle2, MessageSquare, ShieldCheck } from 'lucide-react';
-import type { OtpChallenge } from '../types/domain';
-import { eventForceStore } from '../services/eventForceStore';
+import { CheckCircle2, ShieldCheck } from 'lucide-react';
+import { supabase } from '../services/supabaseClient';
 
 interface OtpVerificationBoxProps {
   callingCode: string;
@@ -14,7 +13,7 @@ export function OtpVerificationBox({ callingCode, phoneRaw, verified, onVerified
   const inputId = useId();
   const hintId = useId();
   const [channel, setChannel] = useState<'sms' | 'whatsapp'>('sms');
-  const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
+  const [challenge, setChallenge] = useState<{ phoneE164: string; channel: 'sms' | 'whatsapp' } | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const abortRef = useRef<AbortController | null>(null);
@@ -51,31 +50,49 @@ export function OtpVerificationBox({ callingCode, phoneRaw, verified, onVerified
     }
   };
 
-  const handleSendOtp = () => {
+  const phoneE164 = `${callingCode}${phoneRaw.replace(/^0+/, '').replace(/\\D/g, '')}`;
+
+  const handleSendOtp = async () => {
     setError('');
-    try {
-      const next = eventForceStore.sendOtp(phoneRaw, callingCode, channel);
-      setChallenge(next);
-      setCode('');
-      void startWebOtpListener();
-    } catch (err) {
-      setError((err as Error).message);
+    if (!supabase) {
+      setError('EventForce phone verification is not configured yet.');
+      return;
     }
+    if (!/^\\+[1-9]\\d{6,14}$/.test(phoneE164)) {
+      setError('Enter a valid phone number including its country calling code.');
+      return;
+    }
+    const { error: sendError } = await supabase.functions.invoke('send-otp', {
+      body: { phone_e164: phoneE164, channel },
+    });
+    if (sendError) {
+      setError(sendError.message || 'Unable to send verification code.');
+      return;
+    }
+    setChallenge({ phoneE164, channel });
+    setCode('');
+    void startWebOtpListener();
   };
 
-  const handleVerify = () => {
+  const handleVerify = async () => {
     stopWebOtp();
     setError('');
-    if (!challenge) {
+    if (!challenge || !supabase) {
       setError('Request a verification code first.');
       return;
     }
-    const res = eventForceStore.verifyOtp(challenge.id, code);
-    if (!res.verified || !res.phoneE164) {
-      setError(res.error ?? 'Verification failed.');
+    if (!/^\\d{6}$/.test(code)) {
+      setError('Enter the six-digit verification code.');
       return;
     }
-    onVerified(res.phoneE164);
+    const { data, error: verifyError } = await supabase.functions.invoke('verify-otp', {
+      body: { phone_e164: challenge.phoneE164, code },
+    });
+    if (verifyError || data?.verified !== true) {
+      setError(data?.error || verifyError?.message || 'Verification failed.');
+      return;
+    }
+    onVerified(challenge.phoneE164);
   };
 
   if (verified) {
