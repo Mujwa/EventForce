@@ -50,7 +50,7 @@ export function OtpVerificationBox({ callingCode, phoneRaw, verified, onVerified
     }
   };
 
-  const phoneE164 = `${callingCode}${phoneRaw.replace(/^0+/, '').replace(/\\D/g, '')}`;
+  const phoneE164 = `${callingCode}${phoneRaw.replace(/^0+/, '').replace(/\D/g, '')}`;
 
   const handleSendOtp = async () => {
     setError('');
@@ -58,7 +58,7 @@ export function OtpVerificationBox({ callingCode, phoneRaw, verified, onVerified
       setError('EventForce phone verification is not configured yet.');
       return;
     }
-    if (!/^\\+[1-9]\\d{6,14}$/.test(phoneE164)) {
+    if (!/^\+[1-9]\d{6,14}$/.test(phoneE164)) {
       setError('Enter a valid phone number including its country calling code.');
       return;
     }
@@ -81,7 +81,7 @@ export function OtpVerificationBox({ callingCode, phoneRaw, verified, onVerified
       setError('Request a verification code first.');
       return;
     }
-    if (!/^\\d{6}$/.test(code)) {
+    if (!/^\d{6}$/.test(code)) {
       setError('Enter the six-digit verification code.');
       return;
     }
