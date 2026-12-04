@@ -57,7 +57,7 @@ export function ParticipantIntakeModule({ organisationId }: { organisationId: st
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
 
-  const validRows = useMemo(() => rows.filter((row,index) => !issues.some(issue => issue.row === index + 2)), [rows,issues]);
+  const validRows = useMemo(() => rows.filter((_,index) => !issues.some(issue => issue.row === index + 2)), [rows,issues]);
 
   const downloadTemplate = () => {
     const sample = [{
