@@ -35,8 +35,8 @@ serve(async (req) => {
     const token = Array.from(tokenBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
     const tokenHash = await sha256(token);
 
-    const { data, error } = await supabase.rpc('create_participant_referral', {
-      p_inviter_phone_e164: phone_e164,
+    const { data, error } = await supabase.rpc('create_participant_referral_for_session', {
+      p_session_token_hash: await sha256(session_token),
       p_invite_token_hash: tokenHash,
       p_expires_at: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
     });
