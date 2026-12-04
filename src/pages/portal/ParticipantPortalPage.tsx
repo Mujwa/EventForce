@@ -23,7 +23,6 @@ export function ParticipantPortalPage() {
   const [optSms, setOptSms] = useState(true);
   const [optWa, setOptWa] = useState(true);
   const [optEmail, setOptEmail] = useState(false);
-  const [hasPermanentAccount, setHasPermanentAccount] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
 
@@ -37,7 +36,6 @@ export function ParticipantPortalPage() {
       setOptSms(primaryProfile.optInSms);
       setOptWa(primaryProfile.optInWhatsapp);
       setOptEmail(primaryProfile.optInEmail);
-      setHasPermanentAccount(primaryProfile.hasPermanentAccount);
     }
   }, [primaryProfile?.id, verifiedPhone]);
 
@@ -193,7 +191,7 @@ export function ParticipantPortalPage() {
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="ef-badge ef-badge-green">Verified Phone: {verifiedPhone}</span>
             <span className="ef-badge ef-badge-neutral">
-              {hasPermanentAccount ? 'Permanent Account Enabled' : 'Passwordless Phone Access'}
+              {primaryProfile?.hasPermanentAccount ? 'Permanent Account Enabled' : 'Passwordless Phone Access'}
             </span>
           </div>
         </div>
@@ -263,7 +261,7 @@ export function ParticipantPortalPage() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
-                  {registration.status !== 'cancelled' && (
+                  {registration.status !== 'cancelled' && registration.qrPayload && (
                     <QrCodeDisplay value={registration.qrPayload} size={130} label={registration.registrationRef} />
                   )}
                   <div style={{ fontSize: '0.88rem', display: 'grid', gap: '0.3rem', flex: 1 }}>
@@ -357,15 +355,6 @@ export function ParticipantPortalPage() {
                   <span>Receive Email announcements</span>
                 </label>
               </fieldset>
-
-              <div className="ef-form-group">
-                <label className="ef-checkbox-row">
-                  <input type="checkbox" checked={hasPermanentAccount} onChange={(e) => setHasPermanentAccount(e.target.checked)} />
-                  <span>
-                    <QrCode size={14} style={{ verticalAlign: 'middle' }} aria-hidden="true" /> Upgrade to a permanent EventForce account
-                  </span>
-                </label>
-              </div>
 
               <button type="submit" className="ef-btn ef-btn-primary">Save Personal Details</button>
             </form>
