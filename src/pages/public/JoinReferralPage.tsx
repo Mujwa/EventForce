@@ -77,8 +77,8 @@ export function JoinReferralPage() {
         <div className="ef-form-group"><label htmlFor="jr-email">Email (optional)</label><input id="jr-email" className="ef-input" type="email" value={email} onChange={e=>setEmail(e.target.value)}/></div>
         <div className="ef-form-group"><label htmlFor="jr-region">{country.labels.region}</label><input id="jr-region" className="ef-input" value={region} onChange={e=>setRegion(e.target.value)} /></div>
         <div className="ef-form-group"><label htmlFor="jr-county">{country.labels.county}</label><input id="jr-county" className="ef-input" value={county} onChange={e=>setCounty(e.target.value)} required/></div>
-        <div className="ef-form-group"><label htmlFor="jr-constituency">{country.labels.constituency}</label><input id="jr-constituency" className="ef-input" value={constituency} onChange={e=>setConstituency(e.target.value)} /></div>
-        <div className="ef-form-group"><label htmlFor="jr-ward">{country.labels.ward}</label><input id="jr-ward" className="ef-input" value={ward} onChange={e=>setWard(e.target.value)} /></div>
+        <div className="ef-form-group"><label htmlFor="jr-constituency">{country.labels.constituency}</label><input id="jr-constituency" className="ef-input" value={constituency} onChange={e=>setConstituency(e.target.value)} required/></div>
+        <div className="ef-form-group"><label htmlFor="jr-ward">{country.labels.ward}</label><input id="jr-ward" className="ef-input" value={ward} onChange={e=>setWard(e.target.value)} required/></div>
         <div className="ef-form-group"><label htmlFor="jr-town">{country.labels.town}</label><input id="jr-town" className="ef-input" value={town} onChange={e=>setTown(e.target.value)} required/></div>
         <fieldset style={{border:'1px solid var(--ef-border)',borderRadius:'var(--ef-radius-md)',padding:'0.85rem',marginBlock:'1rem'}}>
           <legend>Communication preferences (optional)</legend>
