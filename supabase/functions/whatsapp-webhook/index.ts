@@ -49,6 +49,7 @@ serve(async (req) => {
           await admin.from('messaging_webhook_events').insert({
             provider: 'meta_whatsapp',
             provider_message_id: providerId,
+            provider_event_id: `${providerId}:${state}:${status.timestamp ?? ''}`,
             event_type: state,
             payload: status,
           });
