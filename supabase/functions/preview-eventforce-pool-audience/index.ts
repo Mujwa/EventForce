@@ -48,7 +48,7 @@ serve(async (req) => {
     });
     if (permissionError || !allowed) return json({ error: 'You do not have permission to preview this audience.' }, 403);
 
-    const { data: audience, error: audienceError } = await admin.schema('private').rpc('match_eventforce_pool_audience', {
+    const { data: audience, error: audienceError } = await admin.rpc('match_eventforce_pool_audience', {
       p_event_id: eventId,
       p_scope: scope,
       p_channel: channel,
