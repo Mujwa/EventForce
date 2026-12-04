@@ -43,7 +43,6 @@ begin
         select venue_name, nearest_town, county_id
         from public.event_locations el
         where el.event_id = e.id and el.organisation_id = e.organisation_id and el.is_primary
-        order by el.created_at desc nulls last
         limit 1
       ) loc on true
     ), '[]'::jsonb),
@@ -102,7 +101,6 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_old_status text;
   v_title text;
 begin
   if auth.uid() is null or not private.is_platform_super_admin() then
@@ -116,7 +114,6 @@ begin
   where id=p_event_id
   returning title into v_title;
   if not found then raise exception 'Event not found' using errcode = 'P0002'; end if;
-  select status into v_old_status from public.events where id=p_event_id;
   insert into public.audit_logs(organisation_id,actor_user_id,actor_name,actor_role,action,entity_type,entity_id,metadata)
   select e.organisation_id,auth.uid(),coalesce(auth.jwt()->>'email','Platform Super Admin'),
     'platform_super_admin','event.status_changed','event',p_event_id::text,
