@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { PublicLayout } from '../components/PublicLayout';
 import { HomePage } from '../pages/public/HomePage';
@@ -7,7 +7,7 @@ import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { ParticipantPortalPage } from '../pages/portal/ParticipantPortalPage';
 
 describe('EventForce UI Portals Smoke & Interaction Tests', () => {
-  it('renders Public Homepage with tagline and upcoming events', () => {
+  it('renders the mobilisation homepage with its two primary actions', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <Routes>
@@ -18,8 +18,13 @@ describe('EventForce UI Portals Smoke & Interaction Tests', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { name: /Mobilise\. Coordinate\. Deliver\./i })).toBeInTheDocument();
-    expect(screen.getByText(/Kenya 47-County Grassroots Mobilisation Summit/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Bring the right people together/i })).toBeInTheDocument();
+    const joinAction = screen.getAllByRole('link', { name: /Join the Participant Pool/i })[0];
+    const mobiliseAction = screen.getAllByRole('link', { name: /Mobilise an Event/i })[0];
+    expect(joinAction).toHaveAttribute('href', '/join-eventforce');
+    expect(mobiliseAction).toHaveAttribute('href', '/admin');
+    expect(screen.getByText(/WhatsApp or SMS/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Organiser Sign In/i })).toHaveAttribute('href', '/admin');
   });
 
   it('renders Participant Portal with real phone OTP sign-in and no seeded demo access', () => {
