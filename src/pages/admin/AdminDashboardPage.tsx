@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, BarChart3, BriefcaseBusiness, Building2, CalendarDays, CheckSquare, LayoutDashboard, LogOut, Megaphone, MessageSquare, Network, Settings, ShieldCheck, Users } from 'lucide-react';
+import { BarChart3, BriefcaseBusiness, Building2, CalendarDays, CheckSquare, LayoutDashboard, LogOut, Megaphone, MessageSquare, Network, Settings, ShieldCheck, Users } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../../services/supabaseClient';
 import { AuthenticatedEventsModule } from './AuthenticatedEventsModule';
 import { PoolCampaignModule } from './modules/PoolCampaignModule';
