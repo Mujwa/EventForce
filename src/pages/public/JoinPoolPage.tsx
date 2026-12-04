@@ -21,7 +21,6 @@ export function JoinPoolPage() {
   const [invitations, setInvitations] = useState(false);
   const [whatsapp, setWhatsapp] = useState(false);
   const [sms, setSms] = useState(false);
-  const [emailOptIn, setEmailOptIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [complete, setComplete] = useState(false);
@@ -40,7 +39,6 @@ export function JoinPoolPage() {
     if (!supabase) return setError('EventForce registration is not configured yet.');
     if (!verifiedPhone) return setError('Verify your phone number before joining.');
     if (!privacy || !invitations) return setError('Privacy acknowledgement and permission to receive event invitations are required.');
-    if ((whatsapp || sms || emailOptIn) && !invitations) return setError('Channel subscriptions require event-invitation permission.');
     setBusy(true);
     try {
       const { data: countryRow, error: countryError } = await supabase.from('countries')
@@ -55,7 +53,7 @@ export function JoinPoolPage() {
           constituency_name: location.constituencyName, ward_name: location.wardName,
           nearest_town: location.nearestTown, consent_accepted: privacy,
           allow_event_invitations: invitations, opt_in_whatsapp: whatsapp,
-          opt_in_sms: sms, opt_in_email: emailOptIn,
+          opt_in_sms: sms,
           calling_code: country.callingCode, phone_local: local,
         },
       });
@@ -123,11 +121,10 @@ export function JoinPoolPage() {
             </label>
           </fieldset>
           <fieldset style={{ border: '1px solid var(--ef-border)', borderRadius: 'var(--ef-radius-md)', padding: '1rem', marginBlock: '1rem' }}>
-            <legend style={{ fontWeight: 700 }}>Choose your messaging channels (all optional)</legend>
-            <p className="ef-hint">Each channel is independent. Leave a box unchecked if you do not want invitations through that channel.</p>
+            <legend style={{ fontWeight: 700 }}>Choose your messaging channels (optional)</legend>
+            <p className="ef-hint">WhatsApp and SMS are separate choices. EventForce does not send email invitations.</p>
             <label className="ef-checkbox-row"><input type="checkbox" checked={whatsapp} onChange={e => setWhatsapp(e.target.checked)} /> I consent to receive EventForce invitations by WhatsApp.</label>
             <label className="ef-checkbox-row"><input type="checkbox" checked={sms} onChange={e => setSms(e.target.checked)} /> I consent to receive EventForce invitations by SMS.</label>
-            <label className="ef-checkbox-row"><input type="checkbox" checked={emailOptIn} onChange={e => setEmailOptIn(e.target.checked)} /> I consent to receive EventForce invitations by email.</label>
           </fieldset>
           {error && <p role="alert" className="ef-error-text">{error}</p>}
           <button type="submit" className="ef-btn ef-btn-primary" disabled={busy || !verifiedPhone || !privacy || !invitations}>
