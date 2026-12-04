@@ -32,14 +32,15 @@ serve(async (req) => {
     const admin = createClient(url, key);
 
     const { data: country, error: countryError } = await admin.from('countries')
-      .select('id').eq('id', countryId).eq('is_active', true).maybeSingle();
+      .select('id, iso_code').eq('id', countryId).eq('is_active', true).maybeSingle();
     if (countryError) throw countryError;
     if (!country) return json({ error: 'Selected country is not available.' }, 400);
 
     const findOne = async (table: string, column: string, name: string, parentColumn?: string, parentId?: string) => {
       if (!name) return null;
+      if (parentColumn && !parentId) return null;
       let query = admin.from(table).select('id').ilike(column, name.trim());
-      if (parentColumn && parentId) query = query.eq(parentColumn, parentId);
+      if (parentColumn) query = query.eq(parentColumn, parentId);
       const { data, error } = await query.maybeSingle();
       if (error) throw error;
       return data?.id ?? null;
@@ -50,7 +51,7 @@ serve(async (req) => {
     const constituencyId = await findOne('constituencies', 'name', String(input.constituency_name ?? ''), 'county_id', countyId ?? '');
     const wardId = await findOne('wards', 'name', String(input.ward_name ?? ''), 'constituency_id', constituencyId ?? '');
 
-    if (String(input.country_iso ?? '').toUpperCase() === 'KE' && (!countyId || !constituencyId || !wardId)) {
+    if (String(country.iso_code ?? '').toUpperCase() === 'KE' && (!countyId || !constituencyId || !wardId)) {
       return json({ error: 'Select a valid Kenyan county, constituency and ward from the location suggestions.' }, 400);
     }
 
