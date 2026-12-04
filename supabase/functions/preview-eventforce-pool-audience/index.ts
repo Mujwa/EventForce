@@ -41,6 +41,7 @@ serve(async (req) => {
       .eq('id', eventId).maybeSingle();
     if (eventError) throw eventError;
     if (!event) return json({ error: 'Event not found.' }, 404);
+    if (event.status !== 'published') return json({ error: 'Only published events can preview invitation audiences.' }, 400);
 
     const { data: allowed, error: permissionError } = await userClient.rpc('has_org_permission', {
       p_org_id: event.organisation_id,
