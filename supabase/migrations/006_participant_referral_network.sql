@@ -16,7 +16,7 @@ ALTER TABLE public.participants
   ADD CONSTRAINT participants_introduced_by_same_org_fk
   FOREIGN KEY (organisation_id, introduced_by_participant_id)
   REFERENCES public.participants (organisation_id, id)
-  ON DELETE SET NULL;
+  ON DELETE SET NULL (introduced_by_participant_id);
 
 CREATE UNIQUE INDEX IF NOT EXISTS participants_org_referral_code_uidx
   ON public.participants (organisation_id, referral_code)
