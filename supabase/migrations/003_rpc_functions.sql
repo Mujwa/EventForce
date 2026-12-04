@@ -171,6 +171,17 @@ BEGIN
   IF NOT p_consent_accepted THEN
     RAISE EXCEPTION 'Consent and privacy acknowledgement is required';
   END IF;
+  IF p_phone_verified IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'A verified phone number is required';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM events
+    WHERE id = p_event_id AND organisation_id = p_org_id
+      AND status = 'published'
+      AND reg_opens_at <= NOW() AND reg_closes_at >= NOW()
+  ) THEN
+    RAISE EXCEPTION 'Event is unavailable for registration';
+  END IF;
 
   -- Lock capacity row for concurrency safety
   SELECT allocated_capacity INTO v_allocated
@@ -230,3 +241,12 @@ BEGIN
   RETURN QUERY SELECT v_reg_id, v_reg_ref, v_participant_id, v_qr_payload;
 END;
 $$;
+
+-- Privileged RPCs: expose only the operations intended for signed-in organisers.
+REVOKE ALL ON FUNCTION public.provision_initial_org_capacity() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.expand_participant_capacity(UUID, INTEGER, TEXT, UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.expand_participant_capacity(UUID, INTEGER, TEXT, UUID, TEXT) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_capacity_summary(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_capacity_summary(UUID) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.register_participant_atomic(UUID, UUID, TEXT, TEXT, TEXT, TEXT, BOOLEAN, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_participant_atomic(UUID, UUID, TEXT, TEXT, TEXT, TEXT, BOOLEAN, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, JSONB) TO service_role;
