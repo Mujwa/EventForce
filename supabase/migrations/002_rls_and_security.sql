@@ -222,3 +222,26 @@ REVOKE ALL ON FUNCTION public.has_org_permission(UUID, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_platform_super_admin() TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.is_org_member(UUID) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.has_org_permission(UUID, TEXT) TO authenticated, service_role;
+
+
+-- Explicit Data API privileges. Row access remains governed by the RLS policies
+-- above; sensitive OTP, referral-token, webhook and participant-session tables
+-- are intentionally not granted to browser roles.
+GRANT SELECT ON TABLE countries, administrative_regions, counties, constituencies, wards, towns
+  TO anon, authenticated;
+GRANT SELECT ON TABLE roles, permissions, role_permissions TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  organisations, organisation_members, user_profiles, events, event_locations,
+  participant_capacity, capacity_transactions, participants, event_registrations,
+  participant_invitations, mobilisation_teams, coordinators, volunteers, qr_codes,
+  attendance_records, message_templates, messages, notification_logs,
+  payment_records, event_budgets, sponsors, audit_logs
+  TO authenticated;
+GRANT ALL ON TABLE
+  countries, administrative_regions, counties, constituencies, wards, towns,
+  organisations, organisation_members, user_profiles, roles, permissions, role_permissions,
+  events, event_locations, participant_capacity, capacity_transactions, participants,
+  event_registrations, participant_invitations, mobilisation_teams, coordinators,
+  volunteers, qr_codes, attendance_records, message_templates, messages, notification_logs,
+  payment_records, event_budgets, sponsors, audit_logs, otp_verifications
+  TO service_role;
