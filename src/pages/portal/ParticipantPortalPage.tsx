@@ -1,23 +1,20 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { Bell, Calendar, CheckCircle2, Download, LogOut, QrCode, Smartphone, UserCheck, XCircle } from 'lucide-react';
+import { Bell, Calendar, CheckCircle2, Download, LogOut, QrCode, UserCheck, XCircle, Users, Copy, Share2 } from 'lucide-react';
 import { COUNTRIES } from '../../data/geography';
 import { eventForceStore } from '../../services/eventForceStore';
 import { OtpVerificationBox } from '../../components/OtpVerificationBox';
 import { QrCodeDisplay } from '../../components/QrCodeDisplay';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-
-const PORTAL_PHONE_KEY = 'eventforce_participant_phone';
+import { supabase } from '../../services/supabaseClient';
 
 export function ParticipantPortalPage() {
   const [, setTick] = useState(0);
   const [callingCode, setCallingCode] = useState('+254');
   const [phoneRaw, setPhoneRaw] = useState('');
-  const [verifiedPhone, setVerifiedPhone] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      return window.sessionStorage.getItem(PORTAL_PHONE_KEY) ?? '';
-    }
-    return '';
-  });
+  const [verifiedPhone, setVerifiedPhone] = useState('');
+  const [referralUrl, setReferralUrl] = useState('');
+  const [referralBusy, setReferralBusy] = useState(false);
+  const [referralError, setReferralError] = useState('');
 
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
@@ -48,16 +45,49 @@ export function ParticipantPortalPage() {
 
   const handleVerifiedLogin = (e164: string) => {
     setVerifiedPhone(e164);
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem(PORTAL_PHONE_KEY, e164);
+    setReferralUrl('');
+    setReferralError('');
+  };
+
+  const handleCreateReferral = async () => {
+    if (!verifiedPhone || !supabase) {
+      setReferralError('EventForce services are not configured. Please contact the organiser.');
+      return;
+    }
+    setReferralBusy(true);
+    setReferralError('');
+    try {
+      const { data, error } = await supabase.functions.invoke('create-participant-referral', {
+        body: { phone_e164: verifiedPhone },
+      });
+      if (error || !data?.referral_url) throw new Error(data?.error || error?.message || 'Could not create referral link.');
+      setReferralUrl(data.referral_url);
+    } catch (err) {
+      setReferralError((err as Error).message);
+    } finally {
+      setReferralBusy(false);
+    }
+  };
+
+  const handleCopyReferral = async () => {
+    if (!referralUrl) return;
+    await navigator.clipboard.writeText(referralUrl);
+    setStatusMsg('Referral link copied. Share it with someone who wants to join EventForce.');
+  };
+
+  const handleShareReferral = async () => {
+    if (!referralUrl) return;
+    if (navigator.share) {
+      await navigator.share({ title: 'Join EventForce', text: 'You are invited to join EventForce. Verify your phone number to register.', url: referralUrl });
+    } else {
+      await handleCopyReferral();
     }
   };
 
   const handleLogout = () => {
     setVerifiedPhone('');
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem(PORTAL_PHONE_KEY);
-    }
+    setReferralUrl('');
+    setReferralError('');
   };
 
   const handleProfileSave = (e: FormEvent) => {
@@ -125,18 +155,7 @@ export function ParticipantPortalPage() {
             onVerified={handleVerifiedLogin}
           />
 
-          <div className="ef-card-cream" style={{ fontSize: '0.85rem' }}>
-            <strong>Quick Evaluator Demo Access:</strong> Enter <code>0722451890</code> (+254) for seeded participant <em>Mercy Nyambura Kariuki</em>, or register on any event first and sign in with that phone.
-            <div style={{ marginBlockStart: '0.5rem' }}>
-              <button
-                type="button"
-                className="ef-btn ef-btn-outline ef-btn-sm"
-                onClick={() => handleVerifiedLogin('+254722451890')}
-              >
-                <Smartphone size={15} aria-hidden="true" /> Demo Sign-In as +254722451890
-              </button>
-            </div>
-          </div>
+          <p className="ef-hint">For security, demo sign-in is disabled. You must verify control of your phone using the one-time code.</p>
         </div>
       </div>
     );
@@ -171,6 +190,27 @@ export function ParticipantPortalPage() {
           {statusMsg}
         </div>
       )}
+
+      <section className="ef-card" style={{ marginBlockEnd: '1.25rem' }}>
+        <h2 style={{ fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Users size={19} aria-hidden="true" /> Grow the EventForce Network
+        </h2>
+        <p className="ef-hint">Invite someone to join EventForce using your personal referral link. They must verify their own phone number and provide their own registration details. Sharing this link does not subscribe them to event messages.</p>
+        <button type="button" className="ef-btn ef-btn-primary" onClick={handleCreateReferral} disabled={referralBusy}>
+          <Share2 size={15} aria-hidden="true" /> {referralBusy ? 'Creating secure link…' : 'Create my referral link'}
+        </button>
+        {referralUrl && (
+          <div style={{ display: 'grid', gap: '0.65rem', marginBlockStart: '0.85rem' }}>
+            <label htmlFor="participant-referral-link">Your one-time referral link (expires in 14 days)</label>
+            <input id="participant-referral-link" className="ef-input" value={referralUrl} readOnly />
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button type="button" className="ef-btn ef-btn-outline ef-btn-sm" onClick={handleCopyReferral}><Copy size={14} /> Copy link</button>
+              <button type="button" className="ef-btn ef-btn-outline ef-btn-sm" onClick={handleShareReferral}><Share2 size={14} /> Share invitation</button>
+            </div>
+          </div>
+        )}
+        {referralError && <p role="alert" className="ef-error-text">{referralError}</p>}
+      </section>
 
       <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', alignItems: 'start' }}>
         {/* Left: Registered Events & QR Passes */}
