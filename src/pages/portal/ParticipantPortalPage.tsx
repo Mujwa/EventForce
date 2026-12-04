@@ -1,14 +1,15 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { Bell, Calendar, CheckCircle2, Download, LogOut, QrCode, UserCheck, XCircle, Users, Copy, Share2 } from 'lucide-react';
 import { COUNTRIES } from '../../data/geography';
-import { eventForceStore } from '../../services/eventForceStore';
 import { OtpVerificationBox } from '../../components/OtpVerificationBox';
 import { QrCodeDisplay } from '../../components/QrCodeDisplay';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { supabase } from '../../services/supabaseClient';
 
 export function ParticipantPortalPage() {
-  const [, setTick] = useState(0);
+  const [portalData, setPortalData] = useState<any>(null);
+  const [sessionToken, setSessionToken] = useState('');
+  const [portalLoading, setPortalLoading] = useState(false);
   const [callingCode, setCallingCode] = useState('+254');
   const [phoneRaw, setPhoneRaw] = useState('');
   const [verifiedPhone, setVerifiedPhone] = useState('');
@@ -26,10 +27,7 @@ export function ParticipantPortalPage() {
   const [statusMsg, setStatusMsg] = useState('');
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
 
-  useEffect(() => eventForceStore.subscribe(() => setTick((t) => t + 1)), []);
-
-  const portalData = verifiedPhone ? eventForceStore.getParticipantPortalData(verifiedPhone) : null;
-  const primaryProfile = portalData?.profiles[0];
+  const primaryProfile = portalData?.profiles?.[0];
 
   useEffect(() => {
     if (primaryProfile) {
@@ -43,10 +41,39 @@ export function ParticipantPortalPage() {
     }
   }, [primaryProfile?.id, verifiedPhone]);
 
-  const handleVerifiedLogin = (e164: string) => {
-    setVerifiedPhone(e164);
-    setReferralUrl('');
+  const handleVerifiedLogin = async (e164: string) => {
+    if (!supabase) return;
+    setPortalLoading(true);
     setReferralError('');
+    try {
+      const { data: session, error: sessionError } = await supabase.functions.invoke('participant-portal', { body: { action: 'session', phone_e164: e164 } });
+      if (sessionError || !session?.session_token) throw new Error(session?.error || sessionError?.message || 'Could not create a secure participant session.');
+      const token = session.session_token as string;
+      const { data, error } = await supabase.functions.invoke('participant-portal', { body: { action: 'load', session_token: token } });
+      if (error || !data?.profiles?.length) throw new Error(data?.error || error?.message || 'No participant profile was found for this verified phone.');
+      const profiles = data.profiles.map((p: any) => ({
+        id: p.id, organisationId: p.organisation_id, hasPermanentAccount: Boolean(p.user_id),
+        fullName: p.full_name, callingCode: p.calling_code, phoneLocal: p.phone_local,
+        phoneE164: p.phone_e164, phoneVerified: p.phone_verified, phoneVerifiedAt: p.phone_verified_at,
+        email: p.email ?? '', nearestTown: p.nearest_town, optInSms: p.opt_in_sms,
+        optInWhatsapp: p.opt_in_whatsapp, optInEmail: p.opt_in_email,
+      }));
+      const registrations = (data.registrations ?? []).map((item: any) => ({
+        registration: { id: item.registration.id, registrationRef: item.registration.registration_ref, qrPayload: item.registration.qr_payload, status: item.registration.status, paymentStatus: item.registration.payment_status, registeredAt: item.registration.registered_at },
+        event: { title: item.event.title, startAt: item.event.start_at, allowSelfCancel: item.event.allow_self_cancel, locations: (item.event.locations ?? []).map((l: any) => ({ venueName: l.venue_name, addressLine: l.address_line, nearestTown: l.nearest_town })) },
+        organisationName: item.organisation_name,
+        attendance: item.attendance ? { checkedInAt: item.attendance.checked_in_at } : undefined,
+      }));
+      const invitations = (data.invitations ?? []).map((i: any) => ({ id: i.id, channel: i.channel, deliveryStatus: i.delivery_status }));
+      setSessionToken(token);
+      setVerifiedPhone(e164);
+      setPortalData({ profiles, registrations, invitations, announcements: [], referrals: data.referrals ?? [] });
+      setReferralUrl('');
+    } catch (err) {
+      setVerifiedPhone('');
+      setPortalData(null);
+      setReferralError((err as Error).message);
+    } finally { setPortalLoading(false); }
   };
 
   const handleCreateReferral = async () => {
@@ -58,7 +85,7 @@ export function ParticipantPortalPage() {
     setReferralError('');
     try {
       const { data, error } = await supabase.functions.invoke('create-participant-referral', {
-        body: { phone_e164: verifiedPhone },
+        body: { session_token: sessionToken },
       });
       if (error || !data?.referral_url) throw new Error(data?.error || error?.message || 'Could not create referral link.');
       setReferralUrl(data.referral_url);
@@ -84,26 +111,19 @@ export function ParticipantPortalPage() {
     }
   };
 
-  const handleLogout = () => {
-    setVerifiedPhone('');
-    setReferralUrl('');
-    setReferralError('');
+  const handleLogout = async () => {
+    if (supabase && sessionToken) await supabase.functions.invoke('participant-portal', { body: { action: 'logout', session_token: sessionToken } });
+    setSessionToken(''); setVerifiedPhone(''); setPortalData(null); setReferralUrl(''); setReferralError('');
   };
 
-  const handleProfileSave = (e: FormEvent) => {
+  const handleProfileSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!verifiedPhone) return;
-    eventForceStore.updateParticipantSelfProfile(verifiedPhone, {
-      fullName: editName,
-      email: editEmail,
-      nearestTown: editTown,
-      optInSms: optSms,
-      optInWhatsapp: optWa,
-      optInEmail: optEmail,
-      hasPermanentAccount,
+    if (!sessionToken || !supabase) return;
+    const { error, data } = await supabase.functions.invoke('participant-portal', {
+      body: { action: 'update-profile', session_token: sessionToken, full_name: editName, email: editEmail, nearest_town: editTown, opt_in_sms: optSms, opt_in_whatsapp: optWa, opt_in_email: optEmail },
     });
+    if (error || data?.error) { setStatusMsg(data?.error || error?.message || 'Could not save profile.'); return; }
     setStatusMsg('Personal information and notification preferences updated.');
-    setTimeout(() => setStatusMsg(''), 3500);
   };
 
   const handleExportMyData = () => {
@@ -156,6 +176,8 @@ export function ParticipantPortalPage() {
           />
 
           <p className="ef-hint">For security, demo sign-in is disabled. You must verify control of your phone using the one-time code.</p>
+          {portalLoading && <p role="status">Opening your secure participant portal…</p>}
+          {referralError && <p role="alert" className="ef-error-text">{referralError}</p>}
         </div>
       </div>
     );
@@ -362,7 +384,8 @@ export function ParticipantPortalPage() {
         isDestructive
         onConfirm={() => {
           if (cancelTargetId && verifiedPhone) {
-            eventForceStore.cancelParticipantRegistration(verifiedPhone, cancelTargetId);
+            void supabase?.functions.invoke('participant-portal', { body: { action: 'cancel-registration', session_token: sessionToken, registration_id: cancelTargetId } })
+              .then(({ error, data }) => setStatusMsg(error || data?.error ? (data?.error || error?.message || 'Cancellation failed.') : 'Your registration has been cancelled.'));
           }
           setCancelTargetId(null);
         }}
