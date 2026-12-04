@@ -47,6 +47,7 @@ import {
   ReportsAndAnalyticsModule,
   SecurityAndAuditModule,
 } from './modules/AttendanceCommsFinanceModules';
+import { PoolCampaignModule } from './modules/PoolCampaignModule';
 
 interface ModuleDef {
   id: string;
@@ -166,7 +167,7 @@ export function AdminDashboardPage() {
       case 'attendance':
         return <AttendanceManagementModule actor={actor} org={activeOrg} />;
       case 'communications':
-        return <CommunicationsCentreModule actor={actor} org={activeOrg} />;
+        return <PoolCampaignModule />;
       case 'finance':
         return <FinanceAndPaymentsModule actor={actor} org={activeOrg} mode="finance" />;
       case 'reports':
