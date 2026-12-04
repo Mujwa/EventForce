@@ -17,9 +17,9 @@ serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
 
   try {
-    const { phone_e164 } = await req.json();
-    if (typeof phone_e164 !== 'string' || !/^\+[1-9]\d{6,14}$/.test(phone_e164)) {
-      return new Response(JSON.stringify({ error: 'A valid verified phone number is required' }), {
+    const { session_token } = await req.json();
+    if (typeof session_token !== 'string' || !/^[a-f0-9]{64}$/.test(session_token)) {
+      return new Response(JSON.stringify({ error: 'A valid participant session is required' }), {
         status: 400, headers: { ...cors, 'Content-Type': 'application/json' },
       });
     }
