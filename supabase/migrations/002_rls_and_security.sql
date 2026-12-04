@@ -227,7 +227,8 @@ GRANT EXECUTE ON FUNCTION public.has_org_permission(UUID, TEXT) TO authenticated
 -- Explicit Data API privileges. Row access remains governed by the RLS policies
 -- above; sensitive OTP, referral-token, webhook and participant-session tables
 -- are intentionally not granted to browser roles.
-GRANT SELECT ON TABLE countries, administrative_regions, counties, constituencies, wards, towns
+GRANT SELECT ON TABLE countries, administrative_regions, counties, constituencies, wards, towns,
+  organisations, events, event_locations
   TO anon, authenticated;
 GRANT SELECT ON TABLE roles, permissions, role_permissions TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
