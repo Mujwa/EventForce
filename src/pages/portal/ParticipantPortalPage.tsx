@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { Bell, Calendar, CheckCircle2, Download, LogOut, QrCode, UserCheck, XCircle, Users, Copy, Share2 } from 'lucide-react';
+import { Bell, Calendar, CheckCircle2, Download, LogOut, UserCheck, XCircle, Users, Copy, Share2 } from 'lucide-react';
 import { COUNTRIES } from '../../data/geography';
 import { OtpVerificationBox } from '../../components/OtpVerificationBox';
 import { QrCodeDisplay } from '../../components/QrCodeDisplay';
@@ -251,7 +251,7 @@ export function ParticipantPortalPage() {
               <p>No event registrations found for {verifiedPhone} yet.</p>
             </div>
           ) : (
-            portalData?.registrations.map(({ registration, event, organisationName, attendance }) => (
+            portalData?.registrations.map(({ registration, event, organisationName, attendance }: any) => (
               <article key={registration.id} className="ef-card" style={{ display: 'grid', gap: '0.85rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <div>
@@ -312,14 +312,14 @@ export function ParticipantPortalPage() {
               <p className="ef-hint">No announcements or invitations yet.</p>
             ) : (
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.6rem' }}>
-                {portalData?.announcements.map((ann, idx) => (
+                {portalData?.announcements.map((ann: any, idx: number) => (
                   <li key={idx} style={{ padding: '0.65rem', background: 'var(--ef-amber-50)', borderRadius: 'var(--ef-radius-sm)' }}>
                     <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ef-amber-700)' }}>{ann.eventTitle}</div>
                     <strong>{ann.title}</strong>
                     <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem' }}>{ann.body}</p>
                   </li>
                 ))}
-                {portalData?.invitations.map((inv) => (
+                {portalData?.invitations.map((inv: any) => (
                   <li key={inv.id} style={{ padding: '0.65rem', background: 'var(--ef-cream-50)', borderRadius: 'var(--ef-radius-sm)' }}>
                     <strong>Event Invitation ({inv.channel.toUpperCase()})</strong> — Status: {inv.deliveryStatus}
                   </li>
