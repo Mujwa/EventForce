@@ -1,23 +1,21 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { Bell, Calendar, CheckCircle2, Download, LogOut, QrCode, Smartphone, UserCheck, XCircle } from 'lucide-react';
+import { Bell, Calendar, CheckCircle2, Download, LogOut, UserCheck, XCircle, Users, Copy, Share2 } from 'lucide-react';
 import { COUNTRIES } from '../../data/geography';
-import { eventForceStore } from '../../services/eventForceStore';
 import { OtpVerificationBox } from '../../components/OtpVerificationBox';
 import { QrCodeDisplay } from '../../components/QrCodeDisplay';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-
-const PORTAL_PHONE_KEY = 'eventforce_participant_phone';
+import { supabase } from '../../services/supabaseClient';
 
 export function ParticipantPortalPage() {
-  const [, setTick] = useState(0);
+  const [portalData, setPortalData] = useState<any>(null);
+  const [sessionToken, setSessionToken] = useState('');
+  const [portalLoading, setPortalLoading] = useState(false);
   const [callingCode, setCallingCode] = useState('+254');
   const [phoneRaw, setPhoneRaw] = useState('');
-  const [verifiedPhone, setVerifiedPhone] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      return window.sessionStorage.getItem(PORTAL_PHONE_KEY) ?? '';
-    }
-    return '';
-  });
+  const [verifiedPhone, setVerifiedPhone] = useState('');
+  const [referralUrl, setReferralUrl] = useState('');
+  const [referralBusy, setReferralBusy] = useState(false);
+  const [referralError, setReferralError] = useState('');
 
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
@@ -25,14 +23,10 @@ export function ParticipantPortalPage() {
   const [optSms, setOptSms] = useState(true);
   const [optWa, setOptWa] = useState(true);
   const [optEmail, setOptEmail] = useState(false);
-  const [hasPermanentAccount, setHasPermanentAccount] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
 
-  useEffect(() => eventForceStore.subscribe(() => setTick((t) => t + 1)), []);
-
-  const portalData = verifiedPhone ? eventForceStore.getParticipantPortalData(verifiedPhone) : null;
-  const primaryProfile = portalData?.profiles[0];
+  const primaryProfile = portalData?.profiles?.[0];
 
   useEffect(() => {
     if (primaryProfile) {
@@ -42,38 +36,92 @@ export function ParticipantPortalPage() {
       setOptSms(primaryProfile.optInSms);
       setOptWa(primaryProfile.optInWhatsapp);
       setOptEmail(primaryProfile.optInEmail);
-      setHasPermanentAccount(primaryProfile.hasPermanentAccount);
     }
   }, [primaryProfile?.id, verifiedPhone]);
 
-  const handleVerifiedLogin = (e164: string) => {
-    setVerifiedPhone(e164);
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem(PORTAL_PHONE_KEY, e164);
+  const handleVerifiedLogin = async (e164: string) => {
+    if (!supabase) return;
+    setPortalLoading(true);
+    setReferralError('');
+    try {
+      const { data: session, error: sessionError } = await supabase.functions.invoke('participant-portal', { body: { action: 'session', phone_e164: e164 } });
+      if (sessionError || !session?.session_token) throw new Error(session?.error || sessionError?.message || 'Could not create a secure participant session.');
+      const token = session.session_token as string;
+      const { data, error } = await supabase.functions.invoke('participant-portal', { body: { action: 'load', session_token: token } });
+      if (error || !data?.profiles?.length) throw new Error(data?.error || error?.message || 'No participant profile was found for this verified phone.');
+      const profiles = data.profiles.map((p: any) => ({
+        id: p.id, organisationId: p.organisation_id, hasPermanentAccount: Boolean(p.user_id),
+        fullName: p.full_name, callingCode: p.calling_code, phoneLocal: p.phone_local,
+        phoneE164: p.phone_e164, phoneVerified: p.phone_verified, phoneVerifiedAt: p.phone_verified_at,
+        email: p.email ?? '', nearestTown: p.nearest_town, optInSms: p.opt_in_sms,
+        optInWhatsapp: p.opt_in_whatsapp, optInEmail: p.opt_in_email,
+      }));
+      const registrations = (data.registrations ?? []).map((item: any) => ({
+        registration: { id: item.registration.id, registrationRef: item.registration.registration_ref, qrPayload: item.registration.qr_payload, status: item.registration.status, paymentStatus: item.registration.payment_status, registeredAt: item.registration.registered_at },
+        event: { title: item.event.title, startAt: item.event.start_at, allowSelfCancel: item.event.allow_self_cancel, locations: (item.event.locations ?? []).map((l: any) => ({ venueName: l.venue_name, addressLine: l.address_line, nearestTown: l.nearest_town })) },
+        organisationName: item.organisation_name,
+        attendance: item.attendance ? { checkedInAt: item.attendance.checked_in_at } : undefined,
+      }));
+      const invitations = (data.invitations ?? []).map((i: any) => ({ id: i.id, channel: i.channel, deliveryStatus: i.delivery_status }));
+      setSessionToken(token);
+      setVerifiedPhone(e164);
+      setPortalData({ profiles, registrations, invitations, announcements: [], referrals: data.referrals ?? [] });
+      setReferralUrl('');
+    } catch (err) {
+      setVerifiedPhone('');
+      setPortalData(null);
+      setReferralError((err as Error).message);
+    } finally { setPortalLoading(false); }
+  };
+
+  const handleCreateReferral = async () => {
+    if (!verifiedPhone || !supabase) {
+      setReferralError('EventForce services are not configured. Please contact the organiser.');
+      return;
+    }
+    setReferralBusy(true);
+    setReferralError('');
+    try {
+      const { data, error } = await supabase.functions.invoke('create-participant-referral', {
+        body: { session_token: sessionToken, organisation_id: primaryProfile?.organisationId },
+      });
+      if (error || !data?.referral_url) throw new Error(data?.error || error?.message || 'Could not create referral link.');
+      setReferralUrl(data.referral_url);
+    } catch (err) {
+      setReferralError((err as Error).message);
+    } finally {
+      setReferralBusy(false);
     }
   };
 
-  const handleLogout = () => {
-    setVerifiedPhone('');
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem(PORTAL_PHONE_KEY);
+  const handleCopyReferral = async () => {
+    if (!referralUrl) return;
+    await navigator.clipboard.writeText(referralUrl);
+    setStatusMsg('Referral link copied. Share it with someone who wants to join EventForce.');
+  };
+
+  const handleShareReferral = async () => {
+    if (!referralUrl) return;
+    if (navigator.share) {
+      await navigator.share({ title: 'Join EventForce', text: 'You are invited to join EventForce. Verify your phone number to register.', url: referralUrl });
+    } else {
+      await handleCopyReferral();
     }
   };
 
-  const handleProfileSave = (e: FormEvent) => {
+  const handleLogout = async () => {
+    if (supabase && sessionToken) await supabase.functions.invoke('participant-portal', { body: { action: 'logout', session_token: sessionToken } });
+    setSessionToken(''); setVerifiedPhone(''); setPortalData(null); setReferralUrl(''); setReferralError('');
+  };
+
+  const handleProfileSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!verifiedPhone) return;
-    eventForceStore.updateParticipantSelfProfile(verifiedPhone, {
-      fullName: editName,
-      email: editEmail,
-      nearestTown: editTown,
-      optInSms: optSms,
-      optInWhatsapp: optWa,
-      optInEmail: optEmail,
-      hasPermanentAccount,
+    if (!sessionToken || !supabase) return;
+    const { error, data } = await supabase.functions.invoke('participant-portal', {
+      body: { action: 'update-profile', session_token: sessionToken, participant_id: primaryProfile?.id, full_name: editName, email: editEmail, nearest_town: editTown, opt_in_sms: optSms, opt_in_whatsapp: optWa, opt_in_email: optEmail },
     });
+    if (error || data?.error) { setStatusMsg(data?.error || error?.message || 'Could not save profile.'); return; }
     setStatusMsg('Personal information and notification preferences updated.');
-    setTimeout(() => setStatusMsg(''), 3500);
   };
 
   const handleExportMyData = () => {
@@ -125,18 +173,9 @@ export function ParticipantPortalPage() {
             onVerified={handleVerifiedLogin}
           />
 
-          <div className="ef-card-cream" style={{ fontSize: '0.85rem' }}>
-            <strong>Quick Evaluator Demo Access:</strong> Enter <code>0722451890</code> (+254) for seeded participant <em>Mercy Nyambura Kariuki</em>, or register on any event first and sign in with that phone.
-            <div style={{ marginBlockStart: '0.5rem' }}>
-              <button
-                type="button"
-                className="ef-btn ef-btn-outline ef-btn-sm"
-                onClick={() => handleVerifiedLogin('+254722451890')}
-              >
-                <Smartphone size={15} aria-hidden="true" /> Demo Sign-In as +254722451890
-              </button>
-            </div>
-          </div>
+          <p className="ef-hint">For security, demo sign-in is disabled. You must verify control of your phone using the one-time code.</p>
+          {portalLoading && <p role="status">Opening your secure participant portal…</p>}
+          {referralError && <p role="alert" className="ef-error-text">{referralError}</p>}
         </div>
       </div>
     );
@@ -152,7 +191,7 @@ export function ParticipantPortalPage() {
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="ef-badge ef-badge-green">Verified Phone: {verifiedPhone}</span>
             <span className="ef-badge ef-badge-neutral">
-              {hasPermanentAccount ? 'Permanent Account Enabled' : 'Passwordless Phone Access'}
+              {primaryProfile?.hasPermanentAccount ? 'Permanent Account Enabled' : 'Passwordless Phone Access'}
             </span>
           </div>
         </div>
@@ -172,6 +211,37 @@ export function ParticipantPortalPage() {
         </div>
       )}
 
+      <section className="ef-card" style={{ marginBlockEnd: '1.25rem' }}>
+        <h2 style={{ fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Users size={19} aria-hidden="true" /> Grow the EventForce Network
+        </h2>
+        <p className="ef-hint">Invite someone to join EventForce using your personal referral link. They must verify their own phone number and provide their own registration details. Sharing this link does not subscribe them to event messages.</p>
+        <button type="button" className="ef-btn ef-btn-primary" onClick={handleCreateReferral} disabled={referralBusy}>
+          <Share2 size={15} aria-hidden="true" /> {referralBusy ? 'Creating secure link…' : 'Create my referral link'}
+        </button>
+        {referralUrl && (
+          <div style={{ display: 'grid', gap: '0.65rem', marginBlockStart: '0.85rem' }}>
+            <label htmlFor="participant-referral-link">Your one-time referral link (expires in 14 days)</label>
+            <input id="participant-referral-link" className="ef-input" value={referralUrl} readOnly />
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button type="button" className="ef-btn ef-btn-outline ef-btn-sm" onClick={handleCopyReferral}><Copy size={14} /> Copy link</button>
+              <button type="button" className="ef-btn ef-btn-outline ef-btn-sm" onClick={handleShareReferral}><Share2 size={14} /> Share invitation</button>
+            </div>
+          </div>
+        )}
+        {referralError && <p role="alert" className="ef-error-text">{referralError}</p>}
+        {(portalData?.referrals?.length ?? 0) > 0 && (
+          <div style={{ marginBlockStart: '1rem' }}>
+            <h3 style={{ fontSize: '1rem' }}>My referral activity</h3>
+            <ul style={{ margin: 0, paddingInlineStart: '1.2rem' }}>
+              {portalData.referrals.map((ref: any) => (
+                <li key={ref.id}>{ref.status === 'registered' ? 'Joined' : ref.status === 'invited' ? 'Invitation sent' : ref.status} — expires {new Date(ref.expires_at).toLocaleDateString('en-KE')}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
       <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', alignItems: 'start' }}>
         {/* Left: Registered Events & QR Passes */}
         <section style={{ display: 'grid', gap: '1rem' }}>
@@ -181,7 +251,7 @@ export function ParticipantPortalPage() {
               <p>No event registrations found for {verifiedPhone} yet.</p>
             </div>
           ) : (
-            portalData?.registrations.map(({ registration, event, organisationName, attendance }) => (
+            portalData?.registrations.map(({ registration, event, organisationName, attendance }: any) => (
               <article key={registration.id} className="ef-card" style={{ display: 'grid', gap: '0.85rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <div>
@@ -201,7 +271,7 @@ export function ParticipantPortalPage() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
-                  {registration.status !== 'cancelled' && (
+                  {registration.status !== 'cancelled' && registration.qrPayload && (
                     <QrCodeDisplay value={registration.qrPayload} size={130} label={registration.registrationRef} />
                   )}
                   <div style={{ fontSize: '0.88rem', display: 'grid', gap: '0.3rem', flex: 1 }}>
@@ -242,14 +312,14 @@ export function ParticipantPortalPage() {
               <p className="ef-hint">No announcements or invitations yet.</p>
             ) : (
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.6rem' }}>
-                {portalData?.announcements.map((ann, idx) => (
+                {portalData?.announcements.map((ann: any, idx: number) => (
                   <li key={idx} style={{ padding: '0.65rem', background: 'var(--ef-amber-50)', borderRadius: 'var(--ef-radius-sm)' }}>
                     <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ef-amber-700)' }}>{ann.eventTitle}</div>
                     <strong>{ann.title}</strong>
                     <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem' }}>{ann.body}</p>
                   </li>
                 ))}
-                {portalData?.invitations.map((inv) => (
+                {portalData?.invitations.map((inv: any) => (
                   <li key={inv.id} style={{ padding: '0.65rem', background: 'var(--ef-cream-50)', borderRadius: 'var(--ef-radius-sm)' }}>
                     <strong>Event Invitation ({inv.channel.toUpperCase()})</strong> — Status: {inv.deliveryStatus}
                   </li>
@@ -296,15 +366,6 @@ export function ParticipantPortalPage() {
                 </label>
               </fieldset>
 
-              <div className="ef-form-group">
-                <label className="ef-checkbox-row">
-                  <input type="checkbox" checked={hasPermanentAccount} onChange={(e) => setHasPermanentAccount(e.target.checked)} />
-                  <span>
-                    <QrCode size={14} style={{ verticalAlign: 'middle' }} aria-hidden="true" /> Upgrade to a permanent EventForce account
-                  </span>
-                </label>
-              </div>
-
               <button type="submit" className="ef-btn ef-btn-primary">Save Personal Details</button>
             </form>
           ) : (
@@ -322,7 +383,14 @@ export function ParticipantPortalPage() {
         isDestructive
         onConfirm={() => {
           if (cancelTargetId && verifiedPhone) {
-            eventForceStore.cancelParticipantRegistration(verifiedPhone, cancelTargetId);
+            void supabase?.functions.invoke('participant-portal', { body: { action: 'cancel-registration', session_token: sessionToken, registration_id: cancelTargetId } })
+              .then(({ error, data }) => {
+                  if (error || data?.error) setStatusMsg(data?.error || error?.message || 'Cancellation failed.');
+                  else {
+                    setPortalData((current: any) => ({ ...current, registrations: current.registrations.map((r: any) => r.registration.id === cancelTargetId ? { ...r, registration: { ...r.registration, status: 'cancelled', qrPayload: null } } : r) }));
+                    setStatusMsg('Your registration has been cancelled.');
+                  }
+                });
           }
           setCancelTargetId(null);
         }}

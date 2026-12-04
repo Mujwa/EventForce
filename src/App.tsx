@@ -6,6 +6,8 @@ import { EventDetailAndRegisterPage } from './pages/public/EventDetailAndRegiste
 import { OrganisationRegisterPage } from './pages/public/OrganisationRegisterPage';
 import { ContactSupportPage } from './pages/public/ContactSupportPage';
 import { ParticipantPortalPage } from './pages/portal/ParticipantPortalPage';
+import { JoinReferralPage } from './pages/public/JoinReferralPage';
+import { JoinPoolPage } from './pages/public/JoinPoolPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 
 export function App() {
@@ -19,6 +21,8 @@ export function App() {
           <Route path="/organisations/register" element={<OrganisationRegisterPage />} />
           <Route path="/contact" element={<ContactSupportPage />} />
           <Route path="/portal" element={<ParticipantPortalPage />} />
+          <Route path="/join-eventforce" element={<JoinPoolPage />} />
+          <Route path="/join/:token" element={<JoinReferralPage />} />
         </Route>
         <Route path="/admin/*" element={<AdminDashboardPage />} />
       </Routes>

@@ -1,294 +1,67 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Activity,
-  BarChart3,
-  Bell,
-  Building2,
-  Calendar,
-  CheckSquare,
-  CreditCard,
-  FileSpreadsheet,
-  Globe2,
-  Home,
-  Layers,
-  Lock,
-  MapPin,
-  Menu,
-  MessageSquare,
-  QrCode,
-  Settings,
-  Shield,
-  UserCheck,
-  UserCog,
-  Users,
-  Wallet,
-} from 'lucide-react';
-import { eventForceStore } from '../../services/eventForceStore';
-import { hasPermission, ROLE_DEFINITIONS } from '../../services/rbac';
-import type { PermissionCode } from '../../types/domain';
-import {
-  ExecutiveOverviewModule,
-  NotificationsModule,
-  OrganisationManagementModule,
-  SystemConfigModule,
-} from './modules/OverviewAndOrgModules';
-import { CapacityManagementModule, EventsManagementModule } from './modules/EventsAndCapacityModules';
-import { BulkImportsModule, ParticipantsAndRegistrationsModule } from './modules/ParticipantsAndBulkModules';
-import {
-  CoordinatorsAndEmployeesModule,
-  GeographicCommandModule,
-  VolunteersModule,
-} from './modules/GeographyAndTeamsModules';
-import {
-  AttendanceManagementModule,
-  CommunicationsCentreModule,
-  FinanceAndPaymentsModule,
-  ReportsAndAnalyticsModule,
-  SecurityAndAuditModule,
-} from './modules/AttendanceCommsFinanceModules';
+import { Calendar, LogOut, MessageSquare, ShieldCheck } from 'lucide-react';
+import { supabase, isSupabaseConfigured } from '../../services/supabaseClient';
+import { AuthenticatedEventsModule } from './AuthenticatedEventsModule';
+import { PoolCampaignModule } from './modules/PoolCampaignModule';
 
-interface ModuleDef {
-  id: string;
-  label: string;
-  icon: typeof Activity;
-  requiredPermission?: PermissionCode;
-}
-
-const ADMIN_MODULES: ModuleDef[] = [
-  { id: 'overview', label: '1. Executive Overview', icon: Activity },
-  { id: 'organisations', label: '2. Organisation Management', icon: Building2 },
-  { id: 'events', label: '3. Events Management', icon: Calendar, requiredPermission: 'events.read' },
-  { id: 'participants', label: '4. Participant Management', icon: Users, requiredPermission: 'participants.read' },
-  { id: 'capacity', label: '5. Participant Capacity', icon: Layers, requiredPermission: 'capacity.read' },
-  { id: 'geography', label: '6. Geographic Mobilisation', icon: Globe2, requiredPermission: 'geography.read' },
-  { id: 'regional', label: '7. Regional Operations', icon: MapPin, requiredPermission: 'geography.read' },
-  { id: 'coordinators', label: '8. Coordinator Management', icon: UserCheck, requiredPermission: 'events.read' },
-  { id: 'employees', label: '9. Employee Management', icon: UserCog, requiredPermission: 'events.read' },
-  { id: 'volunteers', label: '10. Volunteer Management', icon: Users, requiredPermission: 'events.read' },
-  { id: 'bulk-imports', label: '11. Bulk Imports', icon: FileSpreadsheet, requiredPermission: 'participants.import' },
-  { id: 'registrations', label: '12. Registration Management', icon: CheckSquare, requiredPermission: 'participants.read' },
-  { id: 'payments', label: '13. Ticketing & Payments', icon: CreditCard, requiredPermission: 'finance.read' },
-  { id: 'attendance', label: '14. Attendance Management', icon: QrCode, requiredPermission: 'attendance.scan' },
-  { id: 'communications', label: '15. Communications Centre', icon: MessageSquare, requiredPermission: 'events.read' },
-  { id: 'finance', label: '16. Finance & Sponsorship', icon: Wallet, requiredPermission: 'finance.read' },
-  { id: 'reports', label: '17. Reports & Analytics', icon: BarChart3, requiredPermission: 'geography.read' },
-  { id: 'notifications', label: '18. Notifications', icon: Bell, requiredPermission: 'events.read' },
-  { id: 'audit', label: '19. Security & Audit Logs', icon: Shield, requiredPermission: 'audit.read' },
-  { id: 'config', label: '20. System Configuration', icon: Settings, requiredPermission: 'organisation.manage' },
-];
+type OrgContext = { id:string; name:string; slug:string; type:any; countryIso:string; contactEmail:string; contactPhone:string; status:any; fairUseTier:string; createdAt:string };
+type MemberContext = { id:string; organisationId:string; userId:string; fullName:string; email:string; phoneE164:string; role:any; status:any; createdAt:string };
 
 export function AdminDashboardPage() {
-  const [, setTick] = useState(0);
-  const [activeModule, setActiveModule] = useState('overview');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loading,setLoading]=useState(true);
+  const [user,setUser]=useState<any>(null);
+  const [members,setMembers]=useState<Array<{member:MemberContext;org:OrgContext}>>([]);
+  const [active,setActive]=useState(0);
+  const [module,setModule]=useState<'events'|'communications'>('events');
+  const [email,setEmail]=useState('');
+  const [password,setPassword]=useState('');
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
 
-  const allMembers = eventForceStore.getAllMembersForLoginDemo();
-  const [activeMemberId, setActiveMemberId] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = window.sessionStorage.getItem('eventforce_active_member_id');
-      if (saved && allMembers.some((m) => m.id === saved)) return saved;
-    }
-    return 'mem-org1-admin';
-  });
-
-  const actor = allMembers.find((m) => m.id === activeMemberId) ?? allMembers[0];
-  const accessibleOrgs = eventForceStore.getOrganisationsForActor(actor);
-  const [selectedOrgId, setSelectedOrgId] = useState<string>(actor.organisationId);
-
-  useEffect(() => eventForceStore.subscribe(() => setTick((t) => t + 1)), []);
-
-  useEffect(() => {
-    if (!accessibleOrgs.some((o) => o.id === selectedOrgId)) {
-      setSelectedOrgId(actor.organisationId);
-    }
-  }, [actor.id, actor.organisationId, accessibleOrgs, selectedOrgId]);
-
-  const activeOrg = accessibleOrgs.find((o) => o.id === selectedOrgId) ?? accessibleOrgs[0];
-
-  const handleMemberSwitch = (memberId: string) => {
-    setActiveMemberId(memberId);
-    const next = allMembers.find((m) => m.id === memberId);
-    if (next) setSelectedOrgId(next.organisationId);
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem('eventforce_active_member_id', memberId);
-    }
-    setActiveModule('overview');
+  const load=async()=>{
+    if(!supabase){setError('EventForce Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');setLoading(false);return;}
+    setLoading(true);
+    const {data:{user:current},error:authError}=await supabase.auth.getUser();
+    if(authError){setError(authError.message);setLoading(false);return;}
+    setUser(current);
+    if(!current){setMembers([]);setLoading(false);return;}
+    const {data,error:memberError}=await supabase.from('organisation_members')
+      .select('id,organisation_id,user_id,status,department,employee_code,created_at,roles(slug,name),organisations(id,name,slug,type,country_id,contact_email,contact_phone,status,fair_use_tier,created_at,countries(iso_code))')
+      .eq('user_id',current.id).eq('status','active');
+    if(memberError){setError(memberError.message);setLoading(false);return;}
+    const rows=(data??[]) as any[];
+    const profileResult=await supabase.from('user_profiles').select('full_name,phone_e164,email').eq('id',current.id).maybeSingle();
+    const fullName=profileResult.data?.full_name??current.email??'Organiser';
+    const mapped=rows.map((row)=>{
+      const org=row.organisations;
+      const role=row.roles?.slug??'volunteer';
+      return {
+        member:{id:row.id,organisationId:row.organisation_id,userId:row.user_id,fullName,email:current.email??'',phoneE164:profileResult.data?.phone_e164??'',role,status:row.status,createdAt:row.created_at},
+        org:{id:org.id,name:org.name,slug:org.slug,type:org.type,countryIso:org.countries?.iso_code??'KE',contactEmail:org.contact_email??'',contactPhone:org.contact_phone??'',status:org.status,fairUseTier:org.fair_use_tier,createdAt:org.created_at}
+      };
+    });
+    setMembers(mapped);
+    setActive((index)=>Math.min(index,Math.max(0,mapped.length-1)));
+    setLoading(false);
   };
 
-  const renderModule = () => {
-    if (!activeOrg) {
-      return <div className="ef-card">No active organisation found for this account.</div>;
-    }
+  useEffect(()=>{void load();if(!supabase)return;const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{void load();});return()=>subscription.unsubscribe();},[]);
 
-    const modDef = ADMIN_MODULES.find((m) => m.id === activeModule);
-    if (modDef?.requiredPermission && !hasPermission(actor, modDef.requiredPermission)) {
-      return (
-        <div className="ef-card" role="alert">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--ef-danger)' }}>
-            <Lock size={22} aria-hidden="true" />
-            <h1 style={{ fontSize: '1.35rem', margin: 0 }}>403 Forbidden — Insufficient Permissions</h1>
-          </div>
-          <p style={{ marginBlockStart: '0.65rem' }}>
-            Your current role (<strong>{ROLE_DEFINITIONS[actor.role].name}</strong>) does not hold the required permission (<code>{modDef.requiredPermission}</code>) to access <strong>{modDef.label}</strong>.
-          </p>
-        </div>
-      );
-    }
-
-    switch (activeModule) {
-      case 'overview':
-        return <ExecutiveOverviewModule actor={actor} org={activeOrg} onNavigateModule={setActiveModule} />;
-      case 'organisations':
-        return <OrganisationManagementModule actor={actor} org={activeOrg} />;
-      case 'events':
-        return <EventsManagementModule actor={actor} org={activeOrg} />;
-      case 'participants':
-        return <ParticipantsAndRegistrationsModule actor={actor} org={activeOrg} mode="participants" />;
-      case 'capacity':
-        return <CapacityManagementModule actor={actor} org={activeOrg} />;
-      case 'geography':
-        return <GeographicCommandModule actor={actor} org={activeOrg} mode="geography" />;
-      case 'regional':
-        return <GeographicCommandModule actor={actor} org={activeOrg} mode="regional" />;
-      case 'coordinators':
-        return <CoordinatorsAndEmployeesModule actor={actor} org={activeOrg} mode="coordinators" />;
-      case 'employees':
-        return <CoordinatorsAndEmployeesModule actor={actor} org={activeOrg} mode="employees" />;
-      case 'volunteers':
-        return <VolunteersModule actor={actor} org={activeOrg} />;
-      case 'bulk-imports':
-        return <BulkImportsModule actor={actor} org={activeOrg} />;
-      case 'registrations':
-        return <ParticipantsAndRegistrationsModule actor={actor} org={activeOrg} mode="registrations" />;
-      case 'payments':
-        return <FinanceAndPaymentsModule actor={actor} org={activeOrg} mode="payments" />;
-      case 'attendance':
-        return <AttendanceManagementModule actor={actor} org={activeOrg} />;
-      case 'communications':
-        return <CommunicationsCentreModule actor={actor} org={activeOrg} />;
-      case 'finance':
-        return <FinanceAndPaymentsModule actor={actor} org={activeOrg} mode="finance" />;
-      case 'reports':
-        return <ReportsAndAnalyticsModule actor={actor} org={activeOrg} />;
-      case 'notifications':
-        return <NotificationsModule actor={actor} org={activeOrg} />;
-      case 'audit':
-        return <SecurityAndAuditModule actor={actor} org={activeOrg} />;
-      case 'config':
-        return <SystemConfigModule actor={actor} org={activeOrg} />;
-      default:
-        return <ExecutiveOverviewModule actor={actor} org={activeOrg} onNavigateModule={setActiveModule} />;
-    }
+  const signIn=async(e:FormEvent)=>{
+    e.preventDefault();if(!supabase)return;setBusy(true);setError('');
+    const {error:signInError}=await supabase.auth.signInWithPassword({email:email.trim(),password});
+    if(signInError)setError(signInError.message);else await load();
+    setBusy(false);
   };
+  const signOut=async()=>{await supabase?.auth.signOut();setUser(null);setMembers([]);};
 
-  return (
-    <div className="ef-admin-shell">
-      <aside className={`ef-admin-sidebar ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Administration Modules">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid var(--ef-charcoal-800)' }}>
-          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', color: '#fff', textDecoration: 'none' }}>
-            <span className="ef-brand-mark" style={{ inlineSize: '32px', blockSize: '32px', fontSize: '0.85rem' }}>EF</span>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>EVENTFORCE</div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--ef-amber-400)' }}>Command Portal</div>
-            </div>
-          </Link>
-          {mobileMenuOpen && (
-            <button type="button" className="ef-btn ef-btn-outline ef-btn-sm" onClick={() => setMobileMenuOpen(false)}>
-              Close
-            </button>
-          )}
-        </div>
+  if(loading)return <div className="ef-container" style={{paddingBlock:'4rem'}}><div className="ef-card">Checking your secure EventForce session…</div></div>;
+  if(!isSupabaseConfigured)return <div className="ef-container" style={{paddingBlock:'3rem'}}><div className="ef-card"><h1>Command Portal unavailable</h1><p>{error}</p></div></div>;
+  if(!user)return <div className="ef-container" style={{maxWidth:520,paddingBlock:'4rem'}}><div className="ef-card"><div style={{display:'flex',alignItems:'center',gap:12}}><ShieldCheck/><h1 style={{margin:0}}>Organiser Sign In</h1></div><p>Sign in with your EventForce organiser account. Demo role switching has been removed.</p><form onSubmit={signIn} style={{display:'grid',gap:14}}><div className="ef-form-group"><label htmlFor="admin-email">Email address</label><input id="admin-email" className="ef-input" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></div><div className="ef-form-group"><label htmlFor="admin-password">Password</label><input id="admin-password" className="ef-input" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></div>{error&&<p role="alert" className="ef-error-text">{error}</p>}<button className="ef-btn ef-btn-primary" type="submit" disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button></form><p style={{marginBottom:0}}>New organisation? <Link to="/organisations/register">Create an organiser account</Link></p></div></div>;
+  if(members.length===0)return <div className="ef-container" style={{maxWidth:620,paddingBlock:'4rem'}}><div className="ef-card"><h1>Workspace not linked</h1><p>You are signed in as <strong>{user.email}</strong>, but this account has no active organisation membership.</p><p>Create a new workspace or ask your organisation administrator to invite your account.</p><Link className="ef-btn ef-btn-primary" to="/organisations/register">Create organisation workspace</Link><button className="ef-btn ef-btn-outline" style={{marginInlineStart:8}} onClick={signOut}>Sign out</button>{error&&<p role="alert" className="ef-error-text">{error}</p>}</div></div>;
 
-        <nav aria-label="20 Command Modules" style={{ display: 'grid', gap: '0.2rem', overflowY: 'auto' }}>
-          {ADMIN_MODULES.map((mod) => {
-            const Icon = mod.icon;
-            const allowed = !mod.requiredPermission || hasPermission(actor, mod.requiredPermission);
-            return (
-              <button
-                key={mod.id}
-                type="button"
-                className="ef-sidebar-btn"
-                aria-current={activeModule === mod.id ? 'page' : undefined}
-                style={{ opacity: allowed ? 1 : 0.45 }}
-                onClick={() => {
-                  setActiveModule(mod.id);
-                  setMobileMenuOpen(false);
-                }}
-              >
-                <Icon size={16} aria-hidden="true" />
-                <span style={{ flex: 1 }}>{mod.label}</span>
-                {!allowed && <Lock size={12} aria-hidden="true" />}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div style={{ marginBlockStart: 'auto', paddingTop: '0.75rem', borderTop: '1px solid var(--ef-charcoal-800)' }}>
-          <Link to="/" className="ef-sidebar-btn" style={{ textDecoration: 'none' }}>
-            <Home size={16} aria-hidden="true" /> Public Website
-          </Link>
-        </div>
-      </aside>
-
-      <div className="ef-admin-main">
-        <header className="ef-admin-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="ef-btn ef-btn-outline ef-btn-sm"
-              aria-label="Toggle navigation modules"
-              onClick={() => setMobileMenuOpen((o) => !o)}
-            >
-              <Menu size={16} aria-hidden="true" /> Modules
-            </button>
-            <div>
-              <strong style={{ color: 'var(--ef-forest-900)' }}>{activeOrg?.name}</strong>
-              <span className="ef-badge ef-badge-amber" style={{ marginInlineStart: '0.5rem' }}>
-                {ROLE_DEFINITIONS[actor.role].name}
-              </span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <label htmlFor="actor-switcher" style={{ fontSize: '0.8rem', fontWeight: 600 }}>Session Role:</label>
-              <select
-                id="actor-switcher"
-                className="ef-select"
-                style={{ minBlockSize: '36px', inlineSize: 'auto', fontSize: '0.82rem', paddingBlock: '0.25rem' }}
-                value={actor.id}
-                onChange={(e) => handleMemberSwitch(e.target.value)}
-              >
-                {allMembers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.fullName} — {ROLE_DEFINITIONS[m.role].name} ({m.organisationId})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {accessibleOrgs.length > 1 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <label htmlFor="org-switcher" style={{ fontSize: '0.8rem', fontWeight: 600 }}>Tenant:</label>
-                <select
-                  id="org-switcher"
-                  className="ef-select"
-                  style={{ minBlockSize: '36px', inlineSize: 'auto', fontSize: '0.82rem', paddingBlock: '0.25rem' }}
-                  value={activeOrg?.id ?? ''}
-                  onChange={(e) => setSelectedOrgId(e.target.value)}
-                >
-                  {accessibleOrgs.map((o) => (
-                    <option key={o.id} value={o.id}>{o.name}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-        </header>
-
-        <main className="ef-admin-content">{renderModule()}</main>
-      </div>
-    </div>
-  );
+  const current=members[active];
+  const canWrite=['platform_super_admin','organisation_admin','national_coordinator','regional_coordinator'].includes(current.member.role);
+  return <div className="ef-admin-shell"><aside className="ef-admin-sidebar"><div style={{padding:'1rem',borderBottom:'1px solid var(--ef-charcoal-800)'}}><strong style={{color:'#fff'}}>EVENTFORCE</strong><div className="ef-hint" style={{color:'var(--ef-amber-400)'}}>Secure Command Portal</div></div><nav style={{display:'grid',gap:6,padding:12}}><button className="ef-sidebar-btn" onClick={()=>setModule('events')} aria-current={module==='events'?'page':undefined}><Calendar size={16}/> Events Management</button><button className="ef-sidebar-btn" onClick={()=>setModule('communications')} aria-current={module==='communications'?'page':undefined}><MessageSquare size={16}/> Communications Centre</button></nav><div style={{marginTop:'auto',padding:12}}><Link to="/" className="ef-sidebar-btn">Public Website</Link></div></aside><div className="ef-admin-main"><header className="ef-admin-topbar"><div><strong style={{color:'var(--ef-forest-900)'}}>{current.org.name}</strong><div className="ef-hint">{current.member.fullName} · {current.member.role.replaceAll('_',' ')}</div></div><div style={{display:'flex',gap:8,alignItems:'center'}}>{members.length>1&&<select className="ef-select" value={active} onChange={e=>setActive(Number(e.target.value))}>{members.map((item,i)=><option key={item.member.id} value={i}>{item.org.name}</option>)}</select>}<button className="ef-btn ef-btn-outline ef-btn-sm" onClick={signOut}><LogOut size={15}/> Sign out</button></div></header><main className="ef-admin-content">{module==='events'?<AuthenticatedEventsModule org={current.org} canWrite={canWrite}/>:<PoolCampaignModule organisationId={current.org.id}/>}</main></div></div>;
 }

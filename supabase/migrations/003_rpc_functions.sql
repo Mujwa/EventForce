@@ -104,31 +104,32 @@ RETURNS TABLE (
   cancelled_count BIGINT,
   available_spaces BIGINT
 )
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
+BEGIN
+  IF NOT has_org_permission(p_org_id, 'capacity.read') THEN
+    RAISE EXCEPTION 'Forbidden: missing capacity.read permission';
+  END IF;
+  RETURN QUERY
   WITH cap AS (
-    SELECT allocated_capacity FROM participant_capacity WHERE organisation_id = p_org_id
+    SELECT pc.allocated_capacity FROM public.participant_capacity pc WHERE pc.organisation_id = p_org_id
   ),
   regs AS (
     SELECT
-      COUNT(*) FILTER (WHERE status IN ('confirmed', 'pending')) AS active_count,
-      COUNT(*) FILTER (WHERE status = 'confirmed') AS confirmed_cnt,
-      COUNT(*) FILTER (WHERE status = 'pending') AS pending_cnt,
-      COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled_cnt
-    FROM event_registrations
-    WHERE organisation_id = p_org_id
+      COUNT(*) FILTER (WHERE er.status IN ('confirmed', 'pending')) AS active_count,
+      COUNT(*) FILTER (WHERE er.status = 'confirmed') AS confirmed_cnt,
+      COUNT(*) FILTER (WHERE er.status = 'pending') AS pending_cnt,
+      COUNT(*) FILTER (WHERE er.status = 'cancelled') AS cancelled_cnt
+    FROM public.event_registrations er
+    WHERE er.organisation_id = p_org_id
   )
-  SELECT
-    cap.allocated_capacity,
-    regs.active_count AS actual_registered,
-    regs.confirmed_cnt AS confirmed_count,
-    regs.pending_cnt AS pending_count,
-    regs.cancelled_cnt AS cancelled_count,
-    GREATEST(cap.allocated_capacity - regs.active_count, 0) AS available_spaces
+  SELECT cap.allocated_capacity, regs.active_count, regs.confirmed_cnt, regs.pending_cnt,
+         regs.cancelled_cnt, GREATEST(cap.allocated_capacity - regs.active_count, 0)
   FROM cap, regs;
+END;
 $$;
 
 -- Atomic registration with capacity check and duplicate prevention
@@ -170,6 +171,17 @@ DECLARE
 BEGIN
   IF NOT p_consent_accepted THEN
     RAISE EXCEPTION 'Consent and privacy acknowledgement is required';
+  END IF;
+  IF p_phone_verified IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'A verified phone number is required';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM events
+    WHERE id = p_event_id AND organisation_id = p_org_id
+      AND status = 'published'
+      AND reg_opens_at <= NOW() AND reg_closes_at >= NOW()
+  ) THEN
+    RAISE EXCEPTION 'Event is unavailable for registration';
   END IF;
 
   -- Lock capacity row for concurrency safety
@@ -230,3 +242,12 @@ BEGIN
   RETURN QUERY SELECT v_reg_id, v_reg_ref, v_participant_id, v_qr_payload;
 END;
 $$;
+
+-- Privileged RPCs: expose only the operations intended for signed-in organisers.
+REVOKE ALL ON FUNCTION public.provision_initial_org_capacity() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.expand_participant_capacity(UUID, INTEGER, TEXT, UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.expand_participant_capacity(UUID, INTEGER, TEXT, UUID, TEXT) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_capacity_summary(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_capacity_summary(UUID) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.register_participant_atomic(UUID, UUID, TEXT, TEXT, TEXT, TEXT, BOOLEAN, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_participant_atomic(UUID, UUID, TEXT, TEXT, TEXT, TEXT, BOOLEAN, TEXT, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, JSONB) TO service_role;

@@ -1,0 +1,25 @@
+# EventForce public endpoints validate their own phone proof, opaque portal session,
+# referral token, or provider signature. Organiser campaign endpoints keep JWT checks on.
+[functions.send-otp]
+verify_jwt = false
+
+[functions.verify-otp]
+verify_jwt = false
+
+[functions.join-eventforce-pool]
+verify_jwt = false
+
+[functions.accept-participant-referral]
+verify_jwt = false
+
+[functions.register-participant]
+verify_jwt = false
+
+[functions.participant-portal]
+verify_jwt = false
+
+[functions.create-participant-referral]
+verify_jwt = false
+
+[functions.whatsapp-webhook]
+verify_jwt = false

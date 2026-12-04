@@ -51,20 +51,22 @@ serve(async (req) => {
       .join('');
 
     if (candidateHash !== latest.code_hash) {
-      await supabase
+      const { error: attemptError } = await supabase
         .from('otp_verifications')
         .update({ attempts: latest.attempts + 1 })
         .eq('id', latest.id);
+      if (attemptError) throw attemptError;
       return new Response(JSON.stringify({ verified: false, error: 'Invalid verification code' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    await supabase
+    const { error: verificationUpdateError } = await supabase
       .from('otp_verifications')
       .update({ verified_at: new Date().toISOString() })
       .eq('id', latest.id);
+    if (verificationUpdateError) throw verificationUpdateError;
 
     return new Response(JSON.stringify({ verified: true, phone_e164 }), {
       status: 200,
