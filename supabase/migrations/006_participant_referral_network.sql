@@ -62,3 +62,5 @@ CREATE INDEX IF NOT EXISTS participant_referrals_status_expiry_idx
 -- by trusted Edge Functions; no browser-role policies are created.
 ALTER TABLE public.participant_referrals ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.participant_referrals FROM anon, authenticated;
+
+GRANT ALL ON TABLE public.participant_referrals TO service_role;
