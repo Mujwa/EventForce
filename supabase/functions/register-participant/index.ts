@@ -13,7 +13,7 @@ serve(async (req) => {
 
   try {
     const body = await req.json();
-    if (typeof body.phone_e164 !== 'string' || !/^\\+[1-9]\\d{6,14}$/.test(body.phone_e164)) {
+    if (typeof body.phone_e164 !== 'string' || !/^\+[1-9]\d{6,14}$/.test(body.phone_e164)) {
       return new Response(JSON.stringify({ error: 'Valid phone number is required' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
