@@ -83,7 +83,7 @@ export function ParticipantPortalPage() {
     setReferralError('');
     try {
       const { data, error } = await supabase.functions.invoke('create-participant-referral', {
-        body: { session_token: sessionToken },
+        body: { session_token: sessionToken, organisation_id: primaryProfile?.organisationId },
       });
       if (error || !data?.referral_url) throw new Error(data?.error || error?.message || 'Could not create referral link.');
       setReferralUrl(data.referral_url);
@@ -118,7 +118,7 @@ export function ParticipantPortalPage() {
     e.preventDefault();
     if (!sessionToken || !supabase) return;
     const { error, data } = await supabase.functions.invoke('participant-portal', {
-      body: { action: 'update-profile', session_token: sessionToken, full_name: editName, email: editEmail, nearest_town: editTown, opt_in_sms: optSms, opt_in_whatsapp: optWa, opt_in_email: optEmail },
+      body: { action: 'update-profile', session_token: sessionToken, participant_id: primaryProfile?.id, full_name: editName, email: editEmail, nearest_town: editTown, opt_in_sms: optSms, opt_in_whatsapp: optWa, opt_in_email: optEmail },
     });
     if (error || data?.error) { setStatusMsg(data?.error || error?.message || 'Could not save profile.'); return; }
     setStatusMsg('Personal information and notification preferences updated.');
