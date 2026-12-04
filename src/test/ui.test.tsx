@@ -22,7 +22,7 @@ describe('EventForce UI Portals Smoke & Interaction Tests', () => {
     expect(screen.getByText(/Kenya 47-County Grassroots Mobilisation Summit/i)).toBeInTheDocument();
   });
 
-  it('renders Participant Portal passwordless OTP sign-in and demo login', () => {
+  it('renders Participant Portal with real phone OTP sign-in and no seeded demo access', () => {
     render(
       <MemoryRouter initialEntries={['/portal']}>
         <Routes>
@@ -34,11 +34,10 @@ describe('EventForce UI Portals Smoke & Interaction Tests', () => {
     );
 
     expect(screen.getByRole('heading', { name: /Participant Portal/i })).toBeInTheDocument();
-    const demoBtn = screen.getByRole('button', { name: /Demo Sign-In as \+254722451890/i });
-    fireEvent.click(demoBtn);
-
-    expect(screen.getByText(/Mercy Nyambura Kariuki/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/EF-2026-K841M/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByLabelText(/Registered Phone Number/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Send OTP Code/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Demo Sign-In/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mercy Nyambura Kariuki/i)).not.toBeInTheDocument();
   });
 
   it('renders Administration Command Portal with all 20 modules and repeatable capacity expansion', () => {
