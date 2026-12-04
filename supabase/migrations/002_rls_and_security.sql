@@ -217,10 +217,11 @@ CREATE POLICY "Deny direct otp access" ON otp_verifications
 -- Security-definer helpers are callable by signed-in clients only because RLS
 -- policies use them; anonymous callers must not probe organisation membership.
 REVOKE ALL ON FUNCTION public.is_platform_super_admin() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.is_org_member(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.is_org_member(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.has_org_permission(UUID, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_platform_super_admin() TO authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.is_org_member(UUID) TO authenticated, service_role;
+-- Safe for anon: auth.uid() is NULL, so this helper can only return FALSE.
+GRANT EXECUTE ON FUNCTION public.is_org_member(UUID) TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.has_org_permission(UUID, TEXT) TO authenticated, service_role;
 
 
