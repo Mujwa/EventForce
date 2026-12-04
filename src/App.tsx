@@ -1,0 +1,29 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { PublicLayout } from './components/PublicLayout';
+import { HomePage } from './pages/public/HomePage';
+import { EventsDirectoryPage } from './pages/public/EventsDirectoryPage';
+import { EventDetailAndRegisterPage } from './pages/public/EventDetailAndRegisterPage';
+import { OrganisationRegisterPage } from './pages/public/OrganisationRegisterPage';
+import { ContactSupportPage } from './pages/public/ContactSupportPage';
+import { ParticipantPortalPage } from './pages/portal/ParticipantPortalPage';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/events" element={<EventsDirectoryPage />} />
+          <Route path="/events/:slug" element={<EventDetailAndRegisterPage />} />
+          <Route path="/organisations/register" element={<OrganisationRegisterPage />} />
+          <Route path="/contact" element={<ContactSupportPage />} />
+          <Route path="/portal" element={<ParticipantPortalPage />} />
+        </Route>
+        <Route path="/admin/*" element={<AdminDashboardPage />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;
