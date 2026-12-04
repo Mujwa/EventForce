@@ -1,7 +1,7 @@
 import { type FormEvent, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Users } from 'lucide-react';
-import { COUNTRIES, getCountryByIso } from '../../data/geography';
+import { getCountryByIso } from '../../data/geography';
 import { LocationSelector, type LocationValue } from '../../components/LocationSelector';
 import { OtpVerificationBox } from '../../components/OtpVerificationBox';
 import { supabase } from '../../services/supabaseClient';
@@ -103,9 +103,9 @@ export function JoinPoolPage() {
           <div className="ef-form-group">
             <label htmlFor="pool-phone">Mobile phone number *</label>
             <div className="ef-grid-2">
-              <select className="ef-select" aria-label="Country calling code" value={location.countryIso} onChange={e => handleLocationChange({ ...location, countryIso: e.target.value, regionName: '', countyName: '', constituencyName: '', wardName: '', nearestTown: '' })}>
-                {COUNTRIES.map(c => <option key={c.isoCode} value={c.isoCode}>{c.name} ({c.callingCode})</option>)}
-              </select>
+              <div className="ef-card-cream" style={{ display: 'flex', alignItems: 'center', fontWeight: 700 }} aria-label={`Country calling code ${country.callingCode}`}>
+                {country.name} · {country.callingCode}
+              </div>
               <input id="pool-phone" className="ef-input" type="tel" value={phone} onChange={e => { setPhone(e.target.value); setVerifiedPhone(''); }} placeholder="e.g. 0712 345 678" required autoComplete="tel-national" />
             </div>
             <OtpVerificationBox callingCode={country.callingCode} phoneRaw={phone} verified={Boolean(verifiedPhone)} onVerified={setVerifiedPhone} />
