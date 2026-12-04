@@ -21,3 +21,5 @@ CREATE INDEX IF NOT EXISTS idx_notification_logs_org_status
 
 ALTER TABLE messaging_webhook_events ENABLE ROW LEVEL SECURITY;
 -- No client policies: only service-role Edge Functions may write/read provider callbacks.
+
+GRANT ALL ON TABLE public.messaging_webhook_events TO service_role;
