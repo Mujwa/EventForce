@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS public.participant_referrals (
   CONSTRAINT participant_referrals_new_participant_same_org_fk
     FOREIGN KEY (organisation_id, new_participant_id)
     REFERENCES public.participants (organisation_id, id)
-    ON DELETE SET NULL
+    ON DELETE SET NULL (new_participant_id)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS participant_referrals_org_inviter_phone_uidx
