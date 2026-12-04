@@ -104,31 +104,32 @@ RETURNS TABLE (
   cancelled_count BIGINT,
   available_spaces BIGINT
 )
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
+BEGIN
+  IF NOT has_org_permission(p_org_id, 'capacity.read') THEN
+    RAISE EXCEPTION 'Forbidden: missing capacity.read permission';
+  END IF;
+  RETURN QUERY
   WITH cap AS (
-    SELECT allocated_capacity FROM participant_capacity WHERE organisation_id = p_org_id
+    SELECT pc.allocated_capacity FROM public.participant_capacity pc WHERE pc.organisation_id = p_org_id
   ),
   regs AS (
     SELECT
-      COUNT(*) FILTER (WHERE status IN ('confirmed', 'pending')) AS active_count,
-      COUNT(*) FILTER (WHERE status = 'confirmed') AS confirmed_cnt,
-      COUNT(*) FILTER (WHERE status = 'pending') AS pending_cnt,
-      COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled_cnt
-    FROM event_registrations
-    WHERE organisation_id = p_org_id
+      COUNT(*) FILTER (WHERE er.status IN ('confirmed', 'pending')) AS active_count,
+      COUNT(*) FILTER (WHERE er.status = 'confirmed') AS confirmed_cnt,
+      COUNT(*) FILTER (WHERE er.status = 'pending') AS pending_cnt,
+      COUNT(*) FILTER (WHERE er.status = 'cancelled') AS cancelled_cnt
+    FROM public.event_registrations er
+    WHERE er.organisation_id = p_org_id
   )
-  SELECT
-    cap.allocated_capacity,
-    regs.active_count AS actual_registered,
-    regs.confirmed_cnt AS confirmed_count,
-    regs.pending_cnt AS pending_count,
-    regs.cancelled_cnt AS cancelled_count,
-    GREATEST(cap.allocated_capacity - regs.active_count, 0) AS available_spaces
+  SELECT cap.allocated_capacity, regs.active_count, regs.confirmed_cnt, regs.pending_cnt,
+         regs.cancelled_cnt, GREATEST(cap.allocated_capacity - regs.active_count, 0)
   FROM cap, regs;
+END;
 $$;
 
 -- Atomic registration with capacity check and duplicate prevention
