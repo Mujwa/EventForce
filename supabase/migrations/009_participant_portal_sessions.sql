@@ -70,7 +70,7 @@ GRANT EXECUTE ON FUNCTION public.get_participant_access_phone(TEXT) TO service_r
 GRANT EXECUTE ON FUNCTION public.revoke_participant_access_session(TEXT) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.create_participant_referral_for_session(
-  p_session_token_hash TEXT, p_invite_token_hash TEXT, p_expires_at TIMESTAMPTZ
+  p_session_token_hash TEXT, p_organisation_id UUID, p_invite_token_hash TEXT, p_expires_at TIMESTAMPTZ
 ) RETURNS TABLE(referral_id UUID, organisation_id UUID, inviter_participant_id UUID)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_phone TEXT; v_participant public.participants%ROWTYPE;
@@ -84,8 +84,9 @@ BEGIN
     RAISE EXCEPTION 'Invalid referral token or expiry';
   END IF;
   SELECT * INTO v_participant FROM public.participants
-  WHERE phone_e164 = v_phone AND phone_verified = TRUE AND consent_accepted = TRUE
-  ORDER BY created_at ASC LIMIT 1;
+  WHERE phone_e164 = v_phone AND organisation_id = p_organisation_id
+    AND phone_verified = TRUE AND consent_accepted = TRUE
+  LIMIT 1;
   IF v_participant.id IS NULL THEN RAISE EXCEPTION 'Verified EventForce participant not found'; END IF;
   INSERT INTO public.participant_referrals(organisation_id, inviter_participant_id, invite_token_hash, expires_at)
   VALUES(v_participant.organisation_id, v_participant.id, p_invite_token_hash, p_expires_at)
@@ -93,5 +94,5 @@ BEGIN
   INTO referral_id, organisation_id, inviter_participant_id;
   RETURN NEXT;
 END; $$;
-REVOKE ALL ON FUNCTION public.create_participant_referral_for_session(TEXT, TEXT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.create_participant_referral_for_session(TEXT, UUID, TEXT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_participant_referral_for_session(TEXT, TEXT, TIMESTAMPTZ) TO service_role;
