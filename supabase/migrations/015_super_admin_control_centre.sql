@@ -172,3 +172,26 @@ revoke all on function public.super_admin_update_organisation_status(uuid,text,t
 grant execute on function public.super_admin_control_data() to authenticated;
 grant execute on function public.super_admin_update_event_status(uuid,text,text) to authenticated;
 grant execute on function public.super_admin_update_organisation_status(uuid,text,text) to authenticated;
+
+-- A suspended organisation keeps read-only access to its own records, but its
+-- members lose organisation-level write/send permissions until reactivated.
+create or replace function private.has_org_permission(p_org_id uuid,p_permission_code text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select private.is_platform_super_admin() or exists (
+    select 1
+    from public.organisation_members om
+    join public.role_permissions rp on rp.role_id=om.role_id
+    join public.permissions p on p.id=rp.permission_id
+    join public.organisations o on o.id=om.organisation_id
+    where om.organisation_id=p_org_id
+      and om.user_id=auth.uid()
+      and om.status='active'
+      and o.status='active'
+      and p.code=p_permission_code
+  );
+$$;
