@@ -213,3 +213,12 @@ CREATE POLICY "Org isolation audit logs" ON audit_logs
 -- OTP table only accessible via Edge Functions (service role)
 CREATE POLICY "Deny direct otp access" ON otp_verifications
   FOR ALL USING (FALSE);
+
+-- Security-definer helpers are callable by signed-in clients only because RLS
+-- policies use them; anonymous callers must not probe organisation membership.
+REVOKE ALL ON FUNCTION public.is_platform_super_admin() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.is_org_member(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.has_org_permission(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_platform_super_admin() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_org_member(UUID) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.has_org_permission(UUID, TEXT) TO authenticated, service_role;
