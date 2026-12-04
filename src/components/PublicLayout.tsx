@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { Calendar, Compass, PhoneCall, Shield, UserCheck } from 'lucide-react';
+import { Calendar, Compass, PhoneCall, Shield, UserCheck, Users } from 'lucide-react';
 
 export function PublicLayout() {
   return (
@@ -33,6 +33,13 @@ export function PublicLayout() {
                 <NavLink to="/events">
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                     <Calendar size={15} aria-hidden="true" /> Events
+                  </span>
+                </NavLink>
+              </li>
+              <li>
+                <NavLink to="/join-eventforce">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <Users size={15} aria-hidden="true" /> Join EventForce
                   </span>
                 </NavLink>
               </li>
