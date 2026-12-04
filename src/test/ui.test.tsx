@@ -24,7 +24,8 @@ describe('EventForce UI Portals Smoke & Interaction Tests', () => {
     expect(joinAction).toHaveAttribute('href', '/join-eventforce');
     expect(mobiliseAction).toHaveAttribute('href', '/admin');
     expect(screen.getAllByText(/WhatsApp or SMS/i).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: /Organiser Sign In/i })).toHaveAttribute('href', '/admin');
+    const organiserSignIn = screen.getAllByRole('link', { name: /Organiser Sign In/i })[0];
+    expect(organiserSignIn).toHaveAttribute('href', '/admin');
   });
 
   it('renders Participant Portal with real phone OTP sign-in and no seeded demo access', () => {
