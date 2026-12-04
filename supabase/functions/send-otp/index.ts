@@ -13,7 +13,7 @@ serve(async (req) => {
 
   try {
     const { phone_e164, channel = 'sms', domain = 'eventforce.app' } = await req.json();
-    if (typeof phone_e164 !== 'string' || !/^\\+[1-9]\\d{6,14}$/.test(phone_e164)) {
+    if (typeof phone_e164 !== 'string' || !/^\+[1-9]\d{6,14}$/.test(phone_e164)) {
       return new Response(JSON.stringify({ error: 'Valid E.164 phone number is required' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
