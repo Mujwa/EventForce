@@ -36,10 +36,6 @@ serve(async (req) => {
     if (countryError) throw countryError;
     if (!country) return json({ error: 'Selected country is not available.' }, 400);
 
-    const { data: proof, error: proofError } = await admin.rpc('consume_verified_phone_otp', { p_phone_e164: phone });
-    if (proofError) throw proofError;
-    if (proof !== true) return json({ error: 'Phone verification has expired or was already used. Please verify again.' }, 400);
-
     const findOne = async (table: string, column: string, name: string, parentColumn?: string, parentId?: string) => {
       if (!name) return null;
       let query = admin.from(table).select('id').ilike(column, name.trim());
@@ -62,6 +58,10 @@ serve(async (req) => {
       .select('id, phone_verified').eq('phone_e164', phone).maybeSingle();
     if (existingError) throw existingError;
     if (existing) return json({ error: 'This phone number is already in the EventForce participant pool. Use the Participant Portal to manage your profile.' }, 409);
+
+    const { data: proof, error: proofError } = await admin.rpc('consume_verified_phone_otp', { p_phone_e164: phone });
+    if (proofError) throw proofError;
+    if (proof !== true) return json({ error: 'Phone verification has expired or was already used. Please verify again.' }, 400);
 
     const now = new Date().toISOString();
     const { data: profile, error: insertError } = await admin.from('participant_pool_profiles').insert({
