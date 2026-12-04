@@ -37,7 +37,7 @@ export function JoinReferralPage() {
         .from('countries').select('id').eq('iso_code', countryIso).eq('is_active', true).maybeSingle();
       if (countryError || !countryRow?.id) throw new Error('This country is not yet enabled for EventForce registration.');
       const callingCode = country.callingCode;
-      const localPhone = phone.replace(/^0+/, '').replace(/\\D/g, '');
+      const localPhone = phone.replace(/^0+/, '').replace(/\D/g, '');
       const { data, error: acceptError } = await supabase.functions.invoke('accept-participant-referral', {
         body: {
           token, phone_e164: verifiedPhone, full_name: name, calling_code: callingCode,
