@@ -42,7 +42,6 @@ import {
 } from './modules/GeographyAndTeamsModules';
 import {
   AttendanceManagementModule,
-  CommunicationsCentreModule,
   FinanceAndPaymentsModule,
   ReportsAndAnalyticsModule,
   SecurityAndAuditModule,
