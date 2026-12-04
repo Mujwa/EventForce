@@ -24,10 +24,31 @@ serve(async (req) => {
       });
     }
 
+    const gateway = Deno.env.get('SMS_GATEWAY_URL');
+    const gatewayKey = Deno.env.get('SMS_GATEWAY_KEY');
+    if (!gateway || !gatewayKey) {
+      return new Response(JSON.stringify({ error: 'Phone verification delivery is not configured. Please try again later.' }), {
+        status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     );
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { count, error: rateLimitError } = await supabase
+      .from('otp_verifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('phone_e164', phone_e164)
+      .gte('created_at', oneHourAgo);
+    if (rateLimitError) throw rateLimitError;
+    if ((count ?? 0) >= 5) {
+      return new Response(JSON.stringify({ error: 'Too many verification requests. Please try again in an hour.' }), {
+        status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const random = new Uint32Array(1);
     crypto.getRandomValues(random);
     const code = String(100000 + (random[0] % 900000));
@@ -40,13 +61,6 @@ serve(async (req) => {
     });
     if (insertError) throw insertError;
 
-    const gateway = Deno.env.get('SMS_GATEWAY_URL');
-    const gatewayKey = Deno.env.get('SMS_GATEWAY_KEY');
-    if (!gateway || !gatewayKey) {
-      return new Response(JSON.stringify({ error: 'Phone verification delivery is not configured. Please try again later.' }), {
-        status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
     const message = `Your EventForce verification code is ${code}. It expires in 5 minutes.`;
     const providerResponse = await fetch(gateway, {
       method: 'POST',
@@ -54,8 +68,8 @@ serve(async (req) => {
       body: JSON.stringify({ to: phone_e164, message, channel }),
     });
     if (!providerResponse.ok) {
-      const detail = await providerResponse.text();
-      return new Response(JSON.stringify({ error: 'Verification message could not be sent', provider_status: providerResponse.status, detail: detail.slice(0, 300) }), {
+      await supabase.from('otp_verifications').update({ expires_at: new Date().toISOString() }).eq('phone_e164', phone_e164).eq('code_hash', codeHash);
+      return new Response(JSON.stringify({ error: 'Verification message could not be sent. Please try again later.' }), {
         status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
