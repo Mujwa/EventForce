@@ -57,6 +57,8 @@ serve(async (req) => {
     const participantIds = (profiles ?? []).map((p) => p.id);
 
     if (action === 'update-profile') {
+      const profileId = typeof body.participant_id === 'string' ? body.participant_id : '';
+      if (!profileId || !participantIds.includes(profileId)) return json({ error: 'Participant profile not found for this session' }, 404);
       const name = typeof body.full_name === 'string' ? body.full_name.trim() : '';
       const town = typeof body.nearest_town === 'string' ? body.nearest_town.trim() : '';
       if (name.length < 2 || town.length < 2) return json({ error: 'Enter a valid name and nearest town' }, 400);
@@ -66,7 +68,7 @@ serve(async (req) => {
         opt_in_whatsapp: body.opt_in_whatsapp === true, opt_in_email: body.opt_in_email === true,
         updated_at: new Date().toISOString(),
       };
-      const { error } = await db.from('participants').update(updates).in('id', participantIds);
+      const { error } = await db.from('participants').update(updates).eq('id', profileId);
       if (error) throw error;
       return json({ ok: true });
     }
