@@ -24,6 +24,7 @@ export function JoinPoolPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [complete, setComplete] = useState(false);
+  const [linkedRecords, setLinkedRecords] = useState(0);
 
   const handleLocationChange = (next: LocationValue) => {
     if (next.countryIso !== location.countryIso) {
@@ -58,6 +59,7 @@ export function JoinPoolPage() {
         },
       });
       if (joinError || !data?.ok) throw new Error(data?.error || joinError?.message || 'Could not join the participant pool.');
+      setLinkedRecords(Number(data.linked_organisation_records ?? 0));
       setComplete(true);
     } catch (err) {
       setError((err as Error).message);
@@ -72,6 +74,7 @@ export function JoinPoolPage() {
         <CheckCircle2 size={42} color="var(--ef-success)" aria-hidden="true" />
         <h1>You're in the EventForce pool</h1>
         <p>Your phone number has been verified and your participant profile is saved to the shared EventForce pool.</p>
+        {linkedRecords > 0 && <p>Your verified profile has also been linked to {linkedRecords} existing participant record{linkedRecords === 1 ? '' : 's'} added by an EventForce organiser.</p>}
         <p>Joining the pool does not register you for an event. You will only receive messages through channels you selected.</p>
         <Link to="/portal" className="ef-btn ef-btn-primary">Open Participant Portal</Link>
       </section>
