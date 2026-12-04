@@ -6,7 +6,7 @@ type Channel = 'whatsapp' | 'sms';
 type Scope = 'ward' | 'constituency' | 'county' | 'country' | 'town';
 interface EventOption { id: string; title: string; status: string; }
 
-export function PoolCampaignModule() {
+export function PoolCampaignModule({ organisationId }: { organisationId: string }) {
   const [events, setEvents] = useState<EventOption[]>([]);
   const [eventId, setEventId] = useState('');
   const [campaignName, setCampaignName] = useState('');
@@ -35,7 +35,7 @@ export function PoolCampaignModule() {
       }
       if (active) setSignedIn(true);
       const { data, error: eventError } = await supabase.from('events')
-        .select('id,title,status').eq('status', 'published').order('start_at', { ascending: true });
+        .select('id,title,status').eq('organisation_id', organisationId).eq('status', 'published').order('start_at', { ascending: true });
       if (!active) return;
       if (eventError) setError(eventError.message);
       else {
