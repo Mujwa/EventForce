@@ -47,7 +47,7 @@ describe('EventForce UI Portals Smoke & Interaction Tests', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { name: /CRM workspace unavailable/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /EventForce workspace unavailable/i })).toBeInTheDocument();
     expect(screen.getByText(/EventForce Supabase is not configured/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Executive Command Overview/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /System Configuration/i })).not.toBeInTheDocument();
