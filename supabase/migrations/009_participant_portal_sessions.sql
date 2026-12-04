@@ -68,3 +68,30 @@ REVOKE ALL ON FUNCTION public.revoke_participant_access_session(TEXT) FROM PUBLI
 GRANT EXECUTE ON FUNCTION public.issue_participant_access_session(TEXT, TEXT, TIMESTAMPTZ) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_participant_access_phone(TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.revoke_participant_access_session(TEXT) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.create_participant_referral_for_session(
+  p_session_token_hash TEXT, p_invite_token_hash TEXT, p_expires_at TIMESTAMPTZ
+) RETURNS TABLE(referral_id UUID, organisation_id UUID, inviter_participant_id UUID)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_phone TEXT; v_participant public.participants%ROWTYPE;
+BEGIN
+  SELECT phone_e164 INTO v_phone FROM public.participant_access_sessions
+  WHERE token_hash = p_session_token_hash AND revoked_at IS NULL AND expires_at > NOW()
+  LIMIT 1;
+  IF v_phone IS NULL THEN RAISE EXCEPTION 'Participant session expired'; END IF;
+  IF p_invite_token_hash IS NULL OR length(p_invite_token_hash) <> 64
+     OR p_expires_at <= NOW() OR p_expires_at > NOW() + INTERVAL '30 days' THEN
+    RAISE EXCEPTION 'Invalid referral token or expiry';
+  END IF;
+  SELECT * INTO v_participant FROM public.participants
+  WHERE phone_e164 = v_phone AND phone_verified = TRUE AND consent_accepted = TRUE
+  ORDER BY created_at ASC LIMIT 1;
+  IF v_participant.id IS NULL THEN RAISE EXCEPTION 'Verified EventForce participant not found'; END IF;
+  INSERT INTO public.participant_referrals(organisation_id, inviter_participant_id, invite_token_hash, expires_at)
+  VALUES(v_participant.organisation_id, v_participant.id, p_invite_token_hash, p_expires_at)
+  RETURNING id, participant_referrals.organisation_id, participant_referrals.inviter_participant_id
+  INTO referral_id, organisation_id, inviter_participant_id;
+  RETURN NEXT;
+END; $$;
+REVOKE ALL ON FUNCTION public.create_participant_referral_for_session(TEXT, TEXT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_participant_referral_for_session(TEXT, TEXT, TIMESTAMPTZ) TO service_role;
