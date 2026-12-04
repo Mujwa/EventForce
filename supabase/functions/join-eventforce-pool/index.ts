@@ -55,17 +55,17 @@ serve(async (req) => {
       return json({ error: 'Select a valid Kenyan county, constituency and ward from the location suggestions.' }, 400);
     }
 
-    const { data: existing, error: existingError } = await admin.from('participant_pool_profiles')
-      .select('id, phone_verified').eq('phone_e164', phone).maybeSingle();
-    if (existingError) throw existingError;
-    if (existing) return json({ error: 'This phone number is already in the EventForce participant pool. Use the Participant Portal to manage your profile.' }, 409);
-
+    // Consume the one-time OTP proof before creating or changing any pool record.
     const { data: proof, error: proofError } = await admin.rpc('consume_verified_phone_otp', { p_phone_e164: phone });
     if (proofError) throw proofError;
     if (proof !== true) return json({ error: 'Phone verification has expired or was already used. Please verify again.' }, 400);
 
     const now = new Date().toISOString();
-    const { data: profile, error: insertError } = await admin.from('participant_pool_profiles').insert({
+    const { data: existing, error: existingError } = await admin.from('participant_pool_profiles')
+      .select('id').eq('phone_e164', phone).maybeSingle();
+    if (existingError) throw existingError;
+
+    const profileValues = {
       full_name: fullName,
       phone_e164: phone,
       phone_verified: true,
@@ -83,14 +83,55 @@ serve(async (req) => {
       allow_event_invitations: true,
       opt_in_whatsapp: input.opt_in_whatsapp === true,
       opt_in_sms: input.opt_in_sms === true,
-      opt_in_email: input.opt_in_email === true,
+      // EventForce does not send email invitations.
+      opt_in_email: false,
       is_active: true,
-    }).select('id, full_name').single();
-    if (insertError) {
-      if (insertError.code === '23505') return json({ error: 'This phone number is already registered in the EventForce pool.' }, 409);
-      throw insertError;
+    };
+
+    let profileId: string;
+    let profileName = fullName;
+    if (existing) {
+      const { data: updated, error: updateError } = await admin.from('participant_pool_profiles')
+        .update(profileValues).eq('id', existing.id).select('id, full_name').single();
+      if (updateError) throw updateError;
+      profileId = updated.id;
+      profileName = updated.full_name;
+    } else {
+      const { data: created, error: insertError } = await admin.from('participant_pool_profiles')
+        .insert(profileValues).select('id, full_name').single();
+      if (insertError) {
+        if (insertError.code === '23505') return json({ error: 'This phone number was just registered. Please verify again to link your participant record.' }, 409);
+        throw insertError;
+      }
+      profileId = created.id;
+      profileName = created.full_name;
     }
-    return json({ ok: true, participant: profile, message: 'You have joined the EventForce participant pool.' }, 201);
+
+    // Link only exact-phone matches already imported into organisation workspaces.
+    // The participant has now proved control of this number and explicitly consented.
+    // Keep each organisation's own name/location record intact; only sync eligibility.
+    const { data: linkedRows, error: linkError } = await admin.from('participants')
+      .update({
+        pool_profile_id: profileId,
+        phone_verified: true,
+        phone_verified_at: now,
+        consent_accepted: true,
+        consent_accepted_at: now,
+        opt_in_whatsapp: input.opt_in_whatsapp === true,
+        opt_in_sms: input.opt_in_sms === true,
+        opt_in_email: false,
+      })
+      .eq('phone_e164', phone)
+      .is('pool_profile_id', null)
+      .select('id');
+    if (linkError) throw linkError;
+
+    return json({
+      ok: true,
+      participant: { id: profileId, full_name: profileName },
+      linked_organisation_records: linkedRows?.length ?? 0,
+      message: 'Your phone is verified. Your EventForce pool profile is active and any matching organisation contact records have been linked.',
+    }, existing ? 200 : 201);
   } catch (error) {
     console.error('join-eventforce-pool error', error);
     return json({ error: error instanceof Error ? error.message : 'Registration failed.' }, 500);
