@@ -96,3 +96,5 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.create_participant_referral_for_session(TEXT, UUID, TEXT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_participant_referral_for_session(TEXT, TEXT, TIMESTAMPTZ) TO service_role;
+
+GRANT ALL ON TABLE public.participant_access_sessions TO service_role;
