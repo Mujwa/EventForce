@@ -9,6 +9,7 @@ import { ParticipantPortalPage } from './pages/portal/ParticipantPortalPage';
 import { JoinReferralPage } from './pages/public/JoinReferralPage';
 import { JoinPoolPage } from './pages/public/JoinPoolPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { SuperAdminPage } from './pages/admin/SuperAdminPage';
 
 export function App() {
   return (
@@ -25,6 +26,7 @@ export function App() {
           <Route path="/join/:token" element={<JoinReferralPage />} />
         </Route>
         <Route path="/admin/*" element={<AdminDashboardPage />} />
+        <Route path="/super-admin/*" element={<SuperAdminPage />} />
       </Routes>
     </BrowserRouter>
   );
